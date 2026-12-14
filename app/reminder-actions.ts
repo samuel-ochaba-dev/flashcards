@@ -6,7 +6,7 @@ import { getUser } from "@/lib/session";
 import { nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
 import { pushToUser } from "@/lib/push";
 
-export type DueCard = { id: string; prompt: string; answer: string; deckTitle: string; interval: number };
+export type DueCard = { id: string; prompt: string; answer: string; deckTitle: string; interval: number; dueAt: string };
 
 type DeckJoin = { user_id: string; title: string } | { user_id: string; title: string }[];
 const one = <T,>(x: T | T[]) => (Array.isArray(x) ? x[0] : x);
@@ -21,7 +21,7 @@ export async function getDue(): Promise<{ due: DueCard[]; nextDueAt: string | nu
   const [dueRes, nextRes] = await Promise.all([
     supabase
       .from("cards")
-      .select("id, prompt, answer, interval_minutes, decks!inner(user_id, title)")
+      .select("id, prompt, answer, interval_minutes, due_at, decks!inner(user_id, title)")
       .eq("decks.user_id", user.id)
       .lte("due_at", now)
       .order("due_at")
@@ -36,9 +36,15 @@ export async function getDue(): Promise<{ due: DueCard[]; nextDueAt: string | nu
       .maybeSingle(),
   ]);
 
-  const due = ((dueRes.data ?? []) as { id: string; prompt: string; answer: string; interval_minutes: number; decks: DeckJoin }[]).map(
-    (c) => ({ id: c.id, prompt: c.prompt, answer: c.answer, deckTitle: one(c.decks).title, interval: c.interval_minutes }),
-  );
+  type Row = { id: string; prompt: string; answer: string; interval_minutes: number; due_at: string; decks: DeckJoin };
+  const due = ((dueRes.data ?? []) as Row[]).map((c) => ({
+    id: c.id,
+    prompt: c.prompt,
+    answer: c.answer,
+    deckTitle: one(c.decks).title,
+    interval: c.interval_minutes,
+    dueAt: c.due_at,
+  }));
   return { due, nextDueAt: (nextRes.data?.due_at as string | undefined) ?? null };
 }
 

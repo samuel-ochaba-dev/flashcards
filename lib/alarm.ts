@@ -5,6 +5,7 @@
 // unlockAudio() is wired to the first interaction and playAlarm() is best-effort after that.
 
 const KEY = "fc-sound"; // "off" = muted; anything else = on
+const VIBRATE_KEY = "fc-vibrate"; // same
 
 let ctx: AudioContext | null = null;
 
@@ -18,18 +19,57 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-export function soundOn() {
+function pref(key: string) {
   try {
-    return localStorage.getItem(KEY) !== "off";
+    return localStorage.getItem(key) !== "off";
   } catch {
     return true;
   }
 }
-
-export function setSoundOn(on: boolean) {
+function setPref(key: string, on: boolean) {
   try {
-    localStorage.setItem(KEY, on ? "on" : "off");
+    localStorage.setItem(key, on ? "on" : "off");
   } catch {}
+}
+
+export const soundOn = () => pref(KEY);
+export const setSoundOn = (on: boolean) => setPref(KEY, on);
+export const vibrateOn = () => pref(VIBRATE_KEY);
+export const setVibrateOn = (on: boolean) => setPref(VIBRATE_KEY, on);
+
+// --- Vibration -------------------------------------------------------------------------------
+// Works on Android phones. iPhones don't let web pages vibrate at all: there the reminder
+// notification itself buzzes (per the phone's Sounds & Haptics settings).
+
+export function isIPhone() {
+  return typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+}
+
+export function canVibrate() {
+  // Desktop Chrome has navigator.vibrate too, but no motor: only offer it on touch phones/tablets.
+  return typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches && !isIPhone();
+}
+
+// buzz-buzz-BUZZZ, twice, in time with the chime.
+const PATTERN = [450, 120, 450, 120, 900, 700, 450, 120, 450, 120, 900];
+let lastBuzz = 0;
+
+export function buzz({ force = false } = {}) {
+  if (!canVibrate() || (!force && !vibrateOn())) return false;
+  if (document.visibilityState !== "visible") return false; // phones ignore it from a background tab
+  if (!force && Date.now() - lastBuzz < 4000) return true; // don't restart mid-pattern
+  lastBuzz = Date.now();
+  try {
+    return navigator.vibrate(PATTERN); // false = blocked (the page hasn't been tapped yet)
+  } catch {
+    return false;
+  }
+}
+
+// Everything a due card does to get your attention: vibrate + chime (each per its own switch).
+export function alertUser() {
+  buzz();
+  return playAlarm();
 }
 
 // Call once on mount: the first tap/key anywhere unlocks audio for the rest of the visit.

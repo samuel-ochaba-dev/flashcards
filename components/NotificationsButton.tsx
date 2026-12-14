@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/reminder-actions";
-import { playAlarm, setSoundOn, soundOn } from "@/lib/alarm";
+import { buzz, canVibrate, isIPhone, playAlarm, setSoundOn, setVibrateOn, soundOn, vibrateOn } from "@/lib/alarm";
 import { BellIcon, XIcon } from "./icons";
 
 type Status = "checking" | "unsupported" | "install-ios" | "blocked" | "off" | "on";
@@ -52,40 +52,83 @@ export default function NotificationsButton() {
   );
 }
 
-// Loud alarm when a due card pops up in the app (on by default, remembered per device).
-function SoundRow() {
-  const [on, setOn] = useState(true);
-  const [note, setNote] = useState<string | null>(null);
-  useEffect(() => setOn(soundOn()), []);
+function Switch({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onToggle}
+      className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition ${on ? "bg-indigo-600" : "bg-neutral-300 dark:bg-neutral-600"}`}
+    >
+      <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
+    </button>
+  );
+}
 
-  const toggle = () => {
-    setSoundOn(!on);
-    setOn(!on);
-    setNote(null);
-  };
-  const test = async () => {
+// How a due card gets your attention in the app: chime, and vibration on phones that allow it (remembered per device).
+function AlertSettings() {
+  const [sound, setSound] = useState(true);
+  const [vibrate, setVibrate] = useState(true);
+  const [phone, setPhone] = useState<"android" | "iphone" | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    setSound(soundOn());
+    setVibrate(vibrateOn());
+    setPhone(canVibrate() ? "android" : isIPhone() ? "iphone" : null);
+  }, []);
+
+  const playSound = async () => {
     const played = await playAlarm({ force: true });
     setNote(played ? "Turn your volume up if that was quiet." : "Your browser blocked the sound. Tap anywhere on the page, then try again.");
   };
+  const tryVibrate = () => {
+    const ok = buzz({ force: true });
+    setNote(ok ? "Felt nothing? Turn on vibration in your phone's settings (and check Do Not Disturb)." : "Your phone blocked it. Tap anywhere on the page, then try again.");
+  };
 
+  const row = "flex items-center gap-3";
+  const action = "btn btn-ghost -my-2 min-h-10 px-3 text-sm";
   return (
-    <div className="rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800">
-      <div className="flex items-center gap-3">
-        <button
-          role="switch"
-          aria-checked={on}
-          onClick={toggle}
-          aria-label="Chime when a card pops up"
-          className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition ${on ? "bg-indigo-600" : "bg-neutral-300 dark:bg-neutral-600"}`}
-        >
-          <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
-        </button>
+    <div className="space-y-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800">
+      <div className={row}>
+        <Switch
+          on={sound}
+          label="Chime when a card pops up"
+          onToggle={() => {
+            setSoundOn(!sound);
+            setSound(!sound);
+            setNote(null);
+          }}
+        />
         <span className="flex-1 text-sm font-medium">Chime</span>
-        <button className="btn btn-ghost -my-2 min-h-10 px-3 text-sm" onClick={test}>
+        <button className={action} onClick={playSound}>
           Play
         </button>
       </div>
-      {note && <p className="mt-2 text-xs text-neutral-500">{note}</p>}
+      {phone === "android" && (
+        <div className={row}>
+          <Switch
+            on={vibrate}
+            label="Vibrate when a card pops up"
+            onToggle={() => {
+              setVibrateOn(!vibrate);
+              setVibrate(!vibrate);
+              setNote(null);
+            }}
+          />
+          <span className="flex-1 text-sm font-medium">Vibrate</span>
+          <button className={action} onClick={tryVibrate}>
+            Try
+          </button>
+        </div>
+      )}
+      {phone === "iphone" && (
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+          iPhones don&apos;t let web apps vibrate. Reminder notifications buzz instead: Settings → Sounds &amp; Haptics.
+        </p>
+      )}
+      {note && <p className="text-xs text-neutral-500 dark:text-neutral-400">{note}</p>}
     </div>
   );
 }
@@ -182,7 +225,7 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
           notifications to get them on this device even when the app is closed.
         </p>
 
-        <SoundRow />
+        <AlertSettings />
 
         {status === "checking" && <p className="text-sm text-neutral-500">Checking this device…</p>}
 

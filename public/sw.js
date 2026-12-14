@@ -1,5 +1,5 @@
 // Service worker: shows reminder notifications and opens the review popup when one is tapped.
-// v3 (bump to force browsers to pick up changes)
+// v4 (bump to force browsers to pick up changes)
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -27,7 +27,7 @@ self.addEventListener("push", (event) => {
         data: { url: data.url || "/?review=1", kind },
         silent: false, // play the system notification sound (web pages can't pick a custom one)
         requireInteraction: due, // due cards stay on screen until you click or dismiss them
-        vibrate: [400, 150, 400, 150, 800], // Android
+        vibrate: [450, 120, 450, 120, 900, 700, 450, 120, 450, 120, 900], // Android: buzz-buzz-BUZZZ ×2
         actions: due ? [{ action: "review", title: "Review now" }] : [],
       });
       // If the app is open (even in a background tab), tell it: it pops the card up and plays the loud alarm.

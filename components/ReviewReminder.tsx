@@ -2,19 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
-import { playAlarm, unlockAudio } from "@/lib/alarm";
+import { alertUser, unlockAudio } from "@/lib/alarm";
 import { SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
 import FitText from "./FitText";
 import RatingBar from "./RatingBar";
 import RemindDialog from "./RemindDialog";
 import { XIcon } from "./icons";
 
-// Mounted on every page while logged in. Pops up cards the moment they're due, with a loud alarm:
+// Mounted on every page while logged in. Pops up cards the moment they're due, with a chime (and a buzz on Android phones):
 // a timer fires at the exact next due time, the service worker pings us when a reminder push arrives,
 // plus a light check every minute and whenever the app comes back to the front.
 // Also registers the service worker and opens the popup when a notification is tapped.
 export default function ReviewReminder() {
   const [queue, setQueue] = useState<DueCard[] | null>(null);
+  // Reminders closed with ✕ ("card id @ due time"): not shown again this visit. A card that's been
+  // rescheduled since (e.g. rated Again) has a new due time, so its next reminder still pops up.
   const dismissed = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const busy = useRef(false);
@@ -36,11 +38,11 @@ export default function ReviewReminder() {
         const ms = new Date(nextDueAt).getTime() - Date.now() + 300;
         if (ms < 2 ** 31 - 1) timer.current = setTimeout(() => check({ exact: true }), Math.max(ms, 1000));
       }
-      const fresh = force ? due : due.filter((c) => !dismissed.current.has(c.id));
+      const fresh = force ? due : due.filter((c) => !dismissed.current.has(`${c.id}@${c.dueAt}`));
       // Don't stack on top of another popup (e.g. while adding a card); the next check will try again.
       if (fresh.length && !document.querySelector("dialog[open]")) {
         setQueue(fresh);
-        playAlarm();
+        alertUser();
       }
     } catch {
       // offline or logged out: try again on the next check
@@ -61,7 +63,7 @@ export default function ReviewReminder() {
     const onMessage = (e: MessageEvent) => {
       if (e.data?.type === "open-review") check({ force: true, exact: true });
       else if (e.data?.type === "push" && e.data.kind === "flashcards-due") check({ force: true, exact: true });
-      else if (e.data?.type === "push") playAlarm(); // e.g. "Send a test": you hear what a reminder sounds like
+      else if (e.data?.type === "push") alertUser(); // e.g. "Send a test": you hear/feel what a reminder is like
     };
     navigator.serviceWorker?.addEventListener("message", onMessage);
 
@@ -93,7 +95,7 @@ export default function ReviewReminder() {
     <ReviewDialog
       cards={queue}
       onClose={(skipped) => {
-        skipped.forEach((id) => dismissed.current.add(id)); // closed without answering: don't pop them again this visit
+        skipped.forEach((key) => dismissed.current.add(key)); // closed without answering: don't pop them again this visit
         setQueue(null);
         check();
       }}
@@ -162,7 +164,7 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
     <dialog
       ref={ref}
       tabIndex={-1}
-      onClose={() => onClose(cards.slice(i).filter((c) => !answered.current.has(c.id)).map((c) => c.id))}
+      onClose={() => onClose(cards.slice(i).filter((c) => !answered.current.has(c.id)).map((c) => `${c.id}@${c.dueAt}`))}
       className="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-3xl bg-neutral-50 p-0 outline-none text-neutral-900 shadow-2xl backdrop:bg-neutral-950/50 backdrop:backdrop-blur-[2px] dark:bg-neutral-950 dark:text-neutral-100"
     >
       <div className="flex h-[min(34rem,calc(100dvh-2rem))] flex-col gap-3 p-4">
