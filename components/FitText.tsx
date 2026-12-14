@@ -8,11 +8,13 @@ export default function FitText({
   className = "",
   min = 9,
   max = 30,
+  align = "center",
 }: {
   text: string;
   className?: string;
   min?: number;
   max?: number;
+  align?: "center" | "start"; // start: top-left, for reading text rather than a card face
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -44,7 +46,7 @@ export default function FitText({
   }, [text, min, max]);
 
   return (
-    <div ref={boxRef} className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden pt-2">
+    <div ref={boxRef} className={`flex min-h-0 w-full flex-1 overflow-hidden pt-2 ${align === "center" ? "items-center justify-center" : "items-start justify-start"}`}>
       <p ref={textRef} className={`leading-snug whitespace-pre-line [overflow-wrap:anywhere] ${className}`}>
         {text}
       </p>

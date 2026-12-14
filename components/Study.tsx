@@ -19,7 +19,7 @@ export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
       <PageHeader
-        back="/"
+        back="/cards"
         eyebrow={`Studying · ${cards.length} card${cards.length === 1 ? "" : "s"}`}
         title={deck.title}
         subtitle={deck.description}
@@ -205,7 +205,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
       <div className="mt-3 shrink-0">
         {finished ? (
           <div className="flex gap-2">
-            <Link href="/" className="btn btn-secondary min-h-13 flex-1">
+            <Link href="/cards" className="btn btn-secondary min-h-13 flex-1">
               All decks
             </Link>
             <button className="btn btn-primary min-h-13 flex-1" onClick={restart}>

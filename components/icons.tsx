@@ -73,3 +73,35 @@ export const PhoneIcon = (p: P) => (
     <path d="M11 18h2M3 9v6M21 9v6" />
   </Svg>
 );
+export const HomeIcon = (p: P) => <Svg {...p}><path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9" /></Svg>;
+export const BookIcon = (p: P) => <Svg {...p}><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 1h13M8 7h7" /></Svg>;
+export const TimerIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="13" r="8" />
+    <path d="M12 9v4l2.5 2M9 2h6" />
+  </Svg>
+);
+export const CameraIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </Svg>
+);
+export const FileIcon = (p: P) => <Svg {...p}><path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4" /></Svg>;
+export const TypeIcon = (p: P) => <Svg {...p}><path d="M4 7V5h16v2M9 19h6M12 5v14" /></Svg>;
+export const FlagIcon = (p: P) => <Svg {...p}><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></Svg>;
+export const SparkIcon = (p: P) => <Svg {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" /></Svg>;
+export const TargetIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1" fill="currentColor" />
+  </Svg>
+);
+export const HelpIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01" />
+  </Svg>
+);
+export const GridIcon = (p: P) => <Svg {...p}><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /></Svg>;

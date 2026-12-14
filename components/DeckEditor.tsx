@@ -105,7 +105,7 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
 
   const cancel = async () => {
     if (dirty && !(await confirm({ title: "Discard changes?", message: "Your edits to this deck haven't been saved.", confirmLabel: "Discard", cancelLabel: "Keep editing", danger: true }))) return;
-    router.push(deckId ? `/deck/${deckId}` : "/");
+    router.push(deckId ? `/deck/${deckId}` : "/cards");
   };
 
   const editingIndex = dialog?.key ? cards.findIndex((c) => c.key === dialog.key) : -1;
