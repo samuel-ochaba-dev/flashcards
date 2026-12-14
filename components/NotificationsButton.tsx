@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/reminder-actions";
+import { playAlarm, setSoundOn, soundOn } from "@/lib/alarm";
 import { BellIcon, XIcon } from "./icons";
 
 type Status = "checking" | "unsupported" | "install-ios" | "blocked" | "off" | "on";
@@ -48,6 +49,43 @@ export default function NotificationsButton() {
       </button>
       {open && <NotificationsDialog onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+// Loud alarm when a due card pops up in the app (on by default, remembered per device).
+function SoundRow() {
+  const [on, setOn] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => setOn(soundOn()), []);
+
+  const toggle = () => {
+    setSoundOn(!on);
+    setOn(!on);
+    setNote(null);
+  };
+  const test = async () => {
+    const played = await playAlarm({ force: true });
+    setNote(played ? "Turn your volume up if that was quiet." : "Your browser blocked the sound. Tap anywhere on the page, then try again.");
+  };
+
+  return (
+    <div className="rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800">
+      <div className="flex items-center gap-3">
+        <button
+          role="switch"
+          aria-checked={on}
+          onClick={toggle}
+          className={`relative h-6 w-10 shrink-0 rounded-full transition ${on ? "bg-indigo-600" : "bg-neutral-300 dark:bg-neutral-600"}`}
+        >
+          <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
+        </button>
+        <span className="flex-1 text-sm font-medium">Loud alarm in the app</span>
+        <button className="btn btn-ghost -my-1 px-3 py-1.5 text-sm" onClick={test}>
+          Test sound
+        </button>
+      </div>
+      {note && <p className="mt-2 text-xs text-neutral-500">{note}</p>}
+    </div>
   );
 }
 
@@ -142,6 +180,8 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
           When a card is due, it pops up here, and with notifications on, your phone buzzes even when the app is closed.
           Rate cards while studying (Again / Good / Easy) or tap the clock to pick an exact time.
         </p>
+
+        <SoundRow />
 
         {status === "checking" && <p className="text-sm text-neutral-500">Checking this device…</p>}
 

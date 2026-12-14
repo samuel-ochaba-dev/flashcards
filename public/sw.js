@@ -1,4 +1,5 @@
 // Service worker: shows reminder notifications and opens the review popup when one is tapped.
+// v3 (bump to force browsers to pick up changes)
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -17,13 +18,22 @@ self.addEventListener("push", (event) => {
       for (const n of await self.registration.getNotifications()) {
         if (n.data && n.data.kind === kind) n.close();
       }
+      const due = kind === "flashcards-due";
       await self.registration.showNotification(data.title || "Flashcards", {
         body: data.body || "",
         icon: "/icon-192.png",
         badge: "/icon-192.png",
         tag: `${kind}-${Date.now()}`,
         data: { url: data.url || "/?review=1", kind },
+        silent: false, // play the system notification sound (web pages can't pick a custom one)
+        requireInteraction: due, // due cards stay on screen until you click or dismiss them
+        vibrate: [400, 150, 400, 150, 800], // Android
+        actions: due ? [{ action: "review", title: "Review now" }] : [],
       });
+      // If the app is open (even in a background tab), tell it: it pops the card up and plays the loud alarm.
+      for (const client of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+        client.postMessage({ type: "push", kind });
+      }
     })(),
   );
 });
