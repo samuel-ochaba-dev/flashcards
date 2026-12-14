@@ -108,8 +108,19 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
 
   const test = async () => {
     setBusy(true);
-    setMessage(await sendTestPush());
-    setBusy(false);
+    setMessage("Sending…");
+    try {
+      const result = await sendTestPush();
+      setMessage(
+        result.startsWith("Sent")
+          ? `${result} It should appear within a few seconds. If it doesn't, check that notifications are allowed for this browser in your phone or computer settings (and Focus / Do Not Disturb is off).`
+          : result,
+      );
+    } catch (e) {
+      setMessage(`Couldn't send: ${(e as Error).message || "the server didn't answer"}. Try again in a moment.`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

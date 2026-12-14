@@ -24,7 +24,6 @@ export async function pushToUser(userId: string, payload: PushPayload, origin?: 
           vapidDetails: { subject, publicKey, privateKey },
           TTL: 60 * 60, // drop it if the phone is unreachable for an hour
           urgency: "high",
-          topic: payload.tag, // a newer reminder replaces an undelivered older one
         });
         sent++;
       } catch (e) {

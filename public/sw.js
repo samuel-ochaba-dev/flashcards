@@ -9,15 +9,22 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
+  const kind = data.tag || "flashcards";
   event.waitUntil(
-    self.registration.showNotification(data.title || "Flashcards", {
-      body: data.body || "",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      tag: data.tag || "flashcards",
-      renotify: true,
-      data: { url: data.url || "/?review=1" },
-    }),
+    (async () => {
+      // Close our earlier notification of the same kind, then show a brand-new one with its own tag.
+      // (Re-using one tag "updates" the old notification, which macOS and others often do silently.)
+      for (const n of await self.registration.getNotifications()) {
+        if (n.data && n.data.kind === kind) n.close();
+      }
+      await self.registration.showNotification(data.title || "Flashcards", {
+        body: data.body || "",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: `${kind}-${Date.now()}`,
+        data: { url: data.url || "/?review=1", kind },
+      });
+    })(),
   );
 });
 
