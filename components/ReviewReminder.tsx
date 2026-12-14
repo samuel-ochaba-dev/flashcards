@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
+import { playAlarm, unlockAudio } from "@/lib/alarm";
 import { formatUntil, type Rating } from "@/lib/schedule";
 import FitText from "./FitText";
 import RatingBar from "./RatingBar";
 import RemindDialog from "./RemindDialog";
 import { XIcon } from "./icons";
 
-// Mounted on every page while logged in. Pops up cards the moment they're due:
-// a timer fires at the next due time, plus a light check every minute and whenever the app comes back to the front.
+// Mounted on every page while logged in. Pops up cards the moment they're due, with a loud alarm:
+// a timer fires at the exact next due time, the service worker pings us when a reminder push arrives,
+// plus a light check every minute and whenever the app comes back to the front.
 // Also registers the service worker and opens the popup when a notification is tapped.
 export default function ReviewReminder() {
   const [queue, setQueue] = useState<DueCard[] | null>(null);
@@ -17,19 +19,24 @@ export default function ReviewReminder() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const busy = useRef(false);
 
-  const check = useCallback(async (force = false) => {
-    if (busy.current || document.visibilityState !== "visible") return;
+  // `exact`: triggered by the due-time timer or a push, so run even if the tab is in the background
+  // (the popup and alarm are then waiting when you switch back).
+  const check = useCallback(async ({ force = false, exact = false } = {}) => {
+    if (busy.current || (!exact && document.visibilityState !== "visible")) return;
     busy.current = true;
     try {
       const { due, nextDueAt } = await getDue();
       clearTimeout(timer.current);
       if (nextDueAt) {
         const ms = new Date(nextDueAt).getTime() - Date.now() + 300;
-        if (ms < 2 ** 31 - 1) timer.current = setTimeout(() => check(), Math.max(ms, 1000));
+        if (ms < 2 ** 31 - 1) timer.current = setTimeout(() => check({ exact: true }), Math.max(ms, 1000));
       }
       const fresh = force ? due : due.filter((c) => !dismissed.current.has(c.id));
       // Don't stack on top of another popup (e.g. while adding a card); the next check will try again.
-      if (fresh.length && !document.querySelector("dialog[open]")) setQueue(fresh);
+      if (fresh.length && !document.querySelector("dialog[open]")) {
+        setQueue(fresh);
+        playAlarm();
+      }
     } catch {
       // offline or logged out: try again on the next check
     } finally {
@@ -38,16 +45,21 @@ export default function ReviewReminder() {
   }, []);
 
   useEffect(() => {
+    const stopUnlock = unlockAudio();
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
     }
-    const onMessage = (e: MessageEvent) => e.data?.type === "open-review" && check(true);
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === "open-review") check({ force: true, exact: true });
+      else if (e.data?.type === "push" && e.data.kind === "flashcards-due") check({ force: true, exact: true });
+      else if (e.data?.type === "push") playAlarm(); // e.g. "Send a test": you hear what a reminder sounds like
+    };
     navigator.serviceWorker?.addEventListener("message", onMessage);
 
     const params = new URLSearchParams(window.location.search);
     if (params.has("review")) {
       window.history.replaceState(null, "", window.location.pathname); // tidy the URL
-      check(true);
+      check({ force: true });
     } else {
       check();
     }
@@ -56,6 +68,7 @@ export default function ReviewReminder() {
     const onVisible = () => check();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      stopUnlock();
       clearInterval(interval);
       clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
