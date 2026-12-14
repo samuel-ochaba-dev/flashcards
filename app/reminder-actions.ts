@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { db } from "@/lib/supabase";
 import { getUser } from "@/lib/session";
-import { nextInterval, type Rating } from "@/lib/schedule";
+import { nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
 import { pushToUser } from "@/lib/push";
 
 export type DueCard = { id: string; prompt: string; answer: string; deckTitle: string; interval: number };
@@ -62,7 +62,7 @@ export async function reviewCard(cardId: string, rating: Rating): Promise<{ dueA
   if (!card) return { error: "That card doesn't exist anymore." };
 
   const interval = nextInterval(card.interval, rating);
-  const dueAt = new Date(Date.now() + interval * 60_000).toISOString();
+  const dueAt = new Date(Date.now() + nextDelayMinutes(card.interval, rating) * 60_000).toISOString();
   const { error } = await db()
     .from("cards")
     .update({ interval_minutes: interval, due_at: dueAt, notified_at: null })

@@ -21,7 +21,7 @@
     @apply rounded-2xl bg-white shadow-[0_4px_20px_rgba(0,0,0,0.06)] ring-1 ring-black/5 dark:bg-neutral-900 dark:shadow-none dark:ring-white/10;
   }
   .btn {
-    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 font-medium transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex min-h-12 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 items-center justify-center gap-2 rounded-xl px-5 font-medium transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
   }
   .btn-primary {
     @apply bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400;
@@ -36,7 +36,7 @@
     @apply text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800;
   }
   .btn-icon {
-    @apply inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-500 transition select-none hover:bg-neutral-100 hover:text-neutral-900 active:scale-95 disabled:pointer-events-none disabled:opacity-25 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100;
+    @apply inline-flex h-11 w-11 shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 items-center justify-center rounded-full text-neutral-500 transition select-none hover:bg-neutral-100 hover:text-neutral-900 active:scale-95 disabled:pointer-events-none disabled:opacity-25 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100;
   }
   .menu-item {
     @apply flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px] transition hover:bg-neutral-100 dark:hover:bg-neutral-700/60;

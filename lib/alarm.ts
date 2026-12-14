@@ -60,7 +60,9 @@ export function unlockAudio() {
 
 let lastPlayed = 0;
 
-// ~3 s alarm: three bursts of a bright two-tone beep, pushed through a compressor so it's as loud as possible without clipping.
+// ~3.5 s chime: a rising bell arpeggio (E major), played twice, with a soft echo.
+// Each note is a few sine "partials" like a real bell: bright strike, then a natural fade.
+// A compressor lifts the overall loudness without distortion.
 export async function playAlarm({ force = false } = {}) {
   if (!force && !soundOn()) return false;
   if (Date.now() - lastPlayed < 4000) return true; // don't overlap with itself
@@ -70,39 +72,60 @@ export async function playAlarm({ force = false } = {}) {
   if (c.state !== "running") return false;
   lastPlayed = Date.now();
 
-  const out = c.createDynamicsCompressor();
-  out.threshold.value = -10;
-  out.ratio.value = 12;
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.knee.value = 6;
+  comp.ratio.value = 8;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.2;
   const master = c.createGain();
-  master.gain.value = 1;
-  out.connect(master).connect(c.destination);
+  master.gain.value = 1.15; // as loud as it goes without distorting (peak ≈ -0.4 dBFS)
+  comp.connect(master).connect(c.destination);
 
-  const beep = (start: number, freq: number, length: number) => {
-    for (const [type, gain] of [
-      ["square", 0.5],
-      ["sawtooth", 0.25],
-    ] as const) {
+  // Short echo for a fuller, room-like ring.
+  const echo = c.createDelay();
+  echo.delayTime.value = 0.19;
+  const feedback = c.createGain();
+  feedback.gain.value = 0.28;
+  const tone = c.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.frequency.value = 3500;
+  echo.connect(tone).connect(feedback).connect(echo);
+  tone.connect(comp);
+
+  const bus = c.createGain();
+  bus.connect(comp);
+  bus.connect(echo);
+
+  // [frequency ratio, loudness, how long it rings]
+  const partials = [
+    [1, 1, 1.4],
+    [2, 0.45, 0.9],
+    [3, 0.22, 0.6],
+    [4.07, 0.12, 0.35],
+    [5.9, 0.06, 0.2],
+  ] as const;
+
+  const bell = (start: number, freq: number, level: number) => {
+    for (const [ratio, amp, ring] of partials) {
       const o = c.createOscillator();
       const g = c.createGain();
-      o.type = type;
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(0, start);
-      g.gain.linearRampToValueAtTime(gain, start + 0.01);
-      g.gain.setValueAtTime(gain, start + length - 0.03);
-      g.gain.linearRampToValueAtTime(0, start + length);
-      o.connect(g).connect(out);
+      o.type = "sine";
+      o.frequency.value = freq * ratio;
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(amp * level, start + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + ring);
+      o.connect(g).connect(bus);
       o.start(start);
-      o.stop(start + length + 0.02);
+      o.stop(start + ring + 0.05);
     }
   };
 
+  const notes = [659.25, 830.61, 987.77, 1318.51]; // E5 G#5 B5 E6
   const t = c.currentTime + 0.05;
-  for (let burst = 0; burst < 3; burst++) {
-    const b = t + burst * 1;
-    beep(b, 988, 0.14);
-    beep(b + 0.17, 1319, 0.14);
-    beep(b + 0.34, 988, 0.14);
-    beep(b + 0.51, 1319, 0.24);
+  for (const [round, offset] of [0, 1.6].entries()) {
+    notes.forEach((f, n) => bell(t + offset + n * 0.13, f, n === notes.length - 1 ? 0.75 : 0.6));
+    if (round === 1) bell(t + offset + 0.65, 1318.51, 0.7); // final ding
   }
   return true;
 }

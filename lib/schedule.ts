@@ -4,15 +4,28 @@ export type Rating = "again" | "good" | "easy";
 const DAY = 24 * 60; // minutes
 const MAX = 365 * DAY;
 
+// How soon "Again" brings a card back. ⚠️ 5 seconds is a TESTING value: set it back to 600 (10 minutes) for real use.
+export const AGAIN_SECONDS = 5;
+
+// Fired on window after a card is rated or given a reminder, so the due-card popup re-times itself at once.
+export const SCHEDULED_EVENT = "flashcards:scheduled";
+
+// The interval to remember for the card (drives how far "Good"/"Easy" jump next time). "Again" resets it.
 export function nextInterval(prevMinutes: number, rating: Rating): number {
-  if (rating === "again") return 10; // see it again in 10 minutes
+  if (rating === "again") return 0;
   if (rating === "good") return prevMinutes < DAY ? DAY : Math.min(Math.round(prevMinutes * 2.5), MAX);
   return prevMinutes < DAY ? 3 * DAY : Math.min(Math.round(prevMinutes * 4), MAX);
 }
 
-// 10 → "10m", 90 → "2h", 1440 → "1d", 50000 → "1mo"
+// How long until the card is due again, in minutes (may be a fraction for "Again").
+export function nextDelayMinutes(prevMinutes: number, rating: Rating): number {
+  return rating === "again" ? AGAIN_SECONDS / 60 : nextInterval(prevMinutes, rating);
+}
+
+// 0.08 → "5s", 10 → "10m", 90 → "2h", 1440 → "1d", 50000 → "1mo"
 export function formatInterval(minutes: number): string {
-  if (minutes < 60) return `${Math.max(1, Math.round(minutes))}m`;
+  if (minutes < 1) return `${Math.max(1, Math.round(minutes * 60))}s`;
+  if (minutes < 60) return `${Math.round(minutes)}m`;
   if (minutes < DAY) return `${Math.round(minutes / 60)}h`;
   if (minutes < 30 * DAY) return `${Math.round(minutes / DAY)}d`;
   if (minutes < 365 * DAY) return `${Math.round(minutes / (30 * DAY))}mo`;

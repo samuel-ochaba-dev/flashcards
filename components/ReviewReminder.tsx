@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
 import { playAlarm, unlockAudio } from "@/lib/alarm";
-import { formatUntil, type Rating } from "@/lib/schedule";
+import { SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
 import FitText from "./FitText";
 import RatingBar from "./RatingBar";
 import RemindDialog from "./RemindDialog";
@@ -18,11 +18,16 @@ export default function ReviewReminder() {
   const dismissed = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const busy = useRef(false);
+  const rerun = useRef(false);
 
   // `exact`: triggered by the due-time timer or a push, so run even if the tab is in the background
   // (the popup and alarm are then waiting when you switch back).
   const check = useCallback(async ({ force = false, exact = false } = {}) => {
-    if (busy.current || (!exact && document.visibilityState !== "visible")) return;
+    if (!exact && document.visibilityState !== "visible") return;
+    if (busy.current) {
+      rerun.current = true; // something changed mid-check: look again when this one finishes
+      return;
+    }
     busy.current = true;
     try {
       const { due, nextDueAt } = await getDue();
@@ -41,6 +46,10 @@ export default function ReviewReminder() {
       // offline or logged out: try again on the next check
     } finally {
       busy.current = false;
+      if (rerun.current) {
+        rerun.current = false;
+        check({ exact: true });
+      }
     }
   }, []);
 
@@ -67,11 +76,14 @@ export default function ReviewReminder() {
     const interval = setInterval(() => check(), 60_000);
     const onVisible = () => check();
     document.addEventListener("visibilitychange", onVisible);
+    const onScheduled = () => check({ exact: true }); // a card was just rated: re-time the popup now
+    window.addEventListener(SCHEDULED_EVENT, onScheduled);
     return () => {
       stopUnlock();
       clearInterval(interval);
       clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(SCHEDULED_EVENT, onScheduled);
       navigator.serviceWorker?.removeEventListener("message", onMessage);
     };
   }, [check]);
@@ -96,11 +108,16 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
   const [busy, setBusy] = useState(false);
   const [remind, setRemind] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const answered = useRef(new Set<string>()); // rated or rescheduled: these may pop up again when next due
   const card = cards[i];
 
-  useEffect(() => ref.current?.showModal(), []);
+  useEffect(() => {
+    ref.current?.showModal();
+    ref.current?.focus(); // no focus ring on the close button; Space still flips
+  }, []);
 
   const next = (message: string) => {
+    answered.current.add(card.id);
     setNote(message);
     if (i + 1 < cards.length) {
       setI(i + 1);
@@ -144,8 +161,9 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
   return (
     <dialog
       ref={ref}
-      onClose={() => onClose(cards.slice(i).map((c) => c.id))}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-3xl bg-neutral-50 p-0 text-neutral-900 shadow-2xl backdrop:bg-neutral-950/50 backdrop:backdrop-blur-[2px] dark:bg-neutral-950 dark:text-neutral-100"
+      tabIndex={-1}
+      onClose={() => onClose(cards.slice(i).filter((c) => !answered.current.has(c.id)).map((c) => c.id))}
+      className="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-3xl bg-neutral-50 p-0 outline-none text-neutral-900 shadow-2xl backdrop:bg-neutral-950/50 backdrop:backdrop-blur-[2px] dark:bg-neutral-950 dark:text-neutral-100"
     >
       <div className="flex h-[min(34rem,calc(100dvh-2rem))] flex-col gap-3 p-4">
         <div className="flex shrink-0 items-center justify-between gap-3">
@@ -177,11 +195,11 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
           {flipped ? (
             <RatingBar interval={card.interval} busy={busy} onRate={rate} onRemind={() => setRemind(true)} />
           ) : (
-            <button className="btn btn-primary w-full" onClick={() => setFlipped(true)}>
+            <button className="btn btn-primary min-h-13 w-full" onClick={() => setFlipped(true)}>
               Show answer
             </button>
           )}
-          <p className="mt-2 h-4 text-center text-xs text-neutral-500">{note}</p>
+          {note && <p className="mt-2 text-center text-xs text-neutral-500">{note}</p>}
         </div>
       </div>
       {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}

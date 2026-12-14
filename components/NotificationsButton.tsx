@@ -75,13 +75,14 @@ function SoundRow() {
           role="switch"
           aria-checked={on}
           onClick={toggle}
-          className={`relative h-6 w-10 shrink-0 rounded-full transition ${on ? "bg-indigo-600" : "bg-neutral-300 dark:bg-neutral-600"}`}
+          aria-label="Chime when a card pops up"
+          className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition ${on ? "bg-indigo-600" : "bg-neutral-300 dark:bg-neutral-600"}`}
         >
           <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
         </button>
-        <span className="flex-1 text-sm font-medium">Loud alarm in the app</span>
-        <button className="btn btn-ghost -my-1 px-3 py-1.5 text-sm" onClick={test}>
-          Test sound
+        <span className="flex-1 text-sm font-medium">Chime</span>
+        <button className="btn btn-ghost -my-2 min-h-10 px-3 text-sm" onClick={test}>
+          Play
         </button>
       </div>
       {note && <p className="mt-2 text-xs text-neutral-500">{note}</p>}
@@ -177,8 +178,8 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          When a card is due, it pops up here, and with notifications on, your phone buzzes even when the app is closed.
-          Rate cards while studying (Again / Good / Easy) or tap the clock to pick an exact time.
+          Cards you rate (or set a time for with the clock) pop up here with a chime when they&apos;re due. Turn on
+          notifications to get them on this device even when the app is closed.
         </p>
 
         <SoundRow />

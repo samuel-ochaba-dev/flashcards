@@ -1,6 +1,6 @@
 "use client";
 
-import { formatInterval, nextInterval, type Rating } from "@/lib/schedule";
+import { formatInterval, nextDelayMinutes, type Rating } from "@/lib/schedule";
 import { ClockIcon } from "./icons";
 
 const OPTIONS: { rating: Rating; label: string; color: string }[] = [
@@ -35,7 +35,7 @@ export default function RatingBar({
           }}
         >
           <span className={`font-semibold ${o.color}`}>{o.label}</span>
-          <span className="text-xs font-normal text-neutral-500">{formatInterval(nextInterval(interval, o.rating))}</span>
+          <span className="text-xs font-normal text-neutral-500">{formatInterval(nextDelayMinutes(interval, o.rating))}</span>
         </button>
       ))}
       <button className="btn btn-secondary min-h-13 px-3.5" aria-label="Remind me at a time I choose" title="Remind me…" disabled={busy} onClick={onRemind}>
