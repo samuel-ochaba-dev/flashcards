@@ -1,0 +1,187 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/reminder-actions";
+import { BellIcon, XIcon } from "./icons";
+
+type Status = "checking" | "unsupported" | "install-ios" | "blocked" | "off" | "on";
+
+function urlBase64ToUint8Array(base64: string) {
+  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+
+async function currentStatus(): Promise<{ status: Status; sub: PushSubscription | null }> {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const installed =
+    window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return { status: ios && !installed ? "install-ios" : "unsupported", sub: null };
+  }
+  if (Notification.permission === "denied") return { status: "blocked", sub: null };
+  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+  const sub = await reg.pushManager.getSubscription();
+  return { status: sub ? "on" : "off", sub };
+}
+
+// Bell button + popup to turn reminders on/off for this device.
+export default function NotificationsButton() {
+  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    currentStatus()
+      .then((s) => setOn(s.status === "on"))
+      .catch(() => {});
+  }, [open]);
+
+  return (
+    <>
+      <button
+        className={`btn-icon relative ${on ? "text-indigo-600 dark:text-indigo-400" : ""}`}
+        aria-label="Notifications"
+        title="Notifications"
+        onClick={() => setOpen(true)}
+      >
+        <BellIcon />
+        {on && <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-indigo-500" />}
+      </button>
+      {open && <NotificationsDialog onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function NotificationsDialog({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [status, setStatus] = useState<Status>("checking");
+  const [sub, setSub] = useState<PushSubscription | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    ref.current?.showModal();
+    currentStatus()
+      .then((s) => {
+        setStatus(s.status);
+        setSub(s.sub);
+      })
+      .catch(() => setStatus("unsupported"));
+  }, []);
+
+  const turnOn = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      // Must run straight from the tap (iPhone requirement).
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setStatus(permission === "denied" ? "blocked" : "off");
+        return;
+      }
+      const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (!key) throw new Error("NEXT_PUBLIC_VAPID_PUBLIC_KEY isn't set.");
+      const reg = await navigator.serviceWorker.ready;
+      const newSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) });
+      const error = await savePushSubscription(JSON.parse(JSON.stringify(newSub)));
+      if (error) throw new Error(error);
+      setSub(newSub);
+      setStatus("on");
+      setMessage("Done. Due cards will now reach this device.");
+    } catch (e) {
+      setMessage(`Couldn't turn them on: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const turnOff = async () => {
+    setBusy(true);
+    if (sub) {
+      await removePushSubscription(sub.endpoint);
+      await sub.unsubscribe().catch(() => {});
+    }
+    setSub(null);
+    setStatus("off");
+    setMessage(null);
+    setBusy(false);
+  };
+
+  const test = async () => {
+    setBusy(true);
+    setMessage(await sendTestPush());
+    setBusy(false);
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+      className="m-auto w-[calc(100%-1.5rem)] max-w-sm rounded-3xl bg-white p-0 text-neutral-900 shadow-2xl backdrop:bg-neutral-950/40 dark:bg-neutral-900 dark:text-neutral-100"
+    >
+      <div className="space-y-4 p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Reminders</h2>
+          <button className="btn-icon -mr-2" aria-label="Close" onClick={() => ref.current?.close()}>
+            <XIcon />
+          </button>
+        </div>
+
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          When a card is due, it pops up here, and with notifications on, your phone buzzes even when the app is closed.
+          Rate cards while studying (Again / Good / Easy) or tap the clock to pick an exact time.
+        </p>
+
+        {status === "checking" && <p className="text-sm text-neutral-500">Checking this device…</p>}
+
+        {status === "install-ios" && (
+          <ol className="list-decimal space-y-1 rounded-xl bg-indigo-50 py-3 pr-3 pl-8 text-sm dark:bg-indigo-950/40">
+            <li>
+              Tap the <strong>Share</strong> button in Safari.
+            </li>
+            <li>
+              Choose <strong>Add to Home Screen</strong>.
+            </li>
+            <li>Open Flashcards from your home screen, then tap the bell again.</li>
+          </ol>
+        )}
+
+        {status === "unsupported" && (
+          <p className="rounded-xl bg-neutral-100 p-3 text-sm dark:bg-neutral-800">
+            This browser can't receive notifications. Due cards will still pop up while the app is open.
+          </p>
+        )}
+
+        {status === "blocked" && (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here.
+          </p>
+        )}
+
+        {status === "off" && (
+          <button className="btn btn-primary w-full" disabled={busy} onClick={turnOn}>
+            {busy ? "Turning on…" : "Turn on notifications"}
+          </button>
+        )}
+
+        {status === "on" && (
+          <div className="space-y-2">
+            <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400">
+              <span className="h-2 w-2 rounded-full bg-green-500" /> On for this device
+            </p>
+            <div className="flex gap-2">
+              <button className="btn btn-secondary flex-1" disabled={busy} onClick={test}>
+                Send a test
+              </button>
+              <button className="btn btn-ghost" disabled={busy} onClick={turnOff}>
+                Turn off
+              </button>
+            </div>
+          </div>
+        )}
+
+        {message && <p className="text-sm text-neutral-600 dark:text-neutral-300">{message}</p>}
+      </div>
+    </dialog>
+  );
+}

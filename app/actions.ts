@@ -64,7 +64,12 @@ export async function logout() {
 }
 
 // Create (id = null) or update a deck. Replaces all of the deck's cards with the ones given.
-export async function saveDeck(id: string | null, input: unknown): Promise<{ errors: string[] }> {
+// cardIds[i] is the existing id of card i (null for new cards), so its reminder schedule is kept.
+export async function saveDeck(
+  id: string | null,
+  input: unknown,
+  cardIds: (string | null)[] = [],
+): Promise<{ errors: string[] }> {
   const user = await requireUser();
   const { deck, errors } = validateDeck(input);
   if (!deck) return { errors };
@@ -84,6 +89,16 @@ export async function saveDeck(id: string | null, input: unknown): Promise<{ err
       deckId = data.id as string;
     }
 
+    // Keep each existing card's reminder schedule.
+    const schedule = new Map<string, { due_at: string | null; interval_minutes: number; notified_at: string | null }>();
+    if (id) {
+      const { data: old } = await supabase
+        .from("cards")
+        .select("id, due_at, interval_minutes, notified_at")
+        .eq("deck_id", id);
+      for (const c of old ?? []) schedule.set(c.id, { due_at: c.due_at, interval_minutes: c.interval_minutes, notified_at: c.notified_at });
+    }
+
     // Insert the new cards first, and only then remove the old ones,
     // so a failed save never leaves a deck with its cards missing.
     const cards = deck.questions.map((q, i) => ({
@@ -91,6 +106,7 @@ export async function saveDeck(id: string | null, input: unknown): Promise<{ err
       position: i,
       prompt: q.prompt,
       answer: q.answer,
+      ...(schedule.get(cardIds[i] ?? "") ?? {}),
     }));
     const { data: inserted, error } = await supabase.from("cards").insert(cards).select("id");
     if (error) {

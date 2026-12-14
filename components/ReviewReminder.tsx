@@ -1,0 +1,177 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
+import { formatUntil, type Rating } from "@/lib/schedule";
+import FitText from "./FitText";
+import RatingBar from "./RatingBar";
+import RemindDialog from "./RemindDialog";
+import { XIcon } from "./icons";
+
+// Mounted on every page while logged in. Pops up cards the moment they're due:
+// a timer fires at the next due time, plus a light check every minute and whenever the app comes back to the front.
+// Also registers the service worker and opens the popup when a notification is tapped.
+export default function ReviewReminder() {
+  const [queue, setQueue] = useState<DueCard[] | null>(null);
+  const dismissed = useRef(new Set<string>());
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const busy = useRef(false);
+
+  const check = useCallback(async (force = false) => {
+    if (busy.current || document.visibilityState !== "visible") return;
+    busy.current = true;
+    try {
+      const { due, nextDueAt } = await getDue();
+      clearTimeout(timer.current);
+      if (nextDueAt) {
+        const ms = new Date(nextDueAt).getTime() - Date.now() + 300;
+        if (ms < 2 ** 31 - 1) timer.current = setTimeout(() => check(), Math.max(ms, 1000));
+      }
+      const fresh = force ? due : due.filter((c) => !dismissed.current.has(c.id));
+      // Don't stack on top of another popup (e.g. while adding a card); the next check will try again.
+      if (fresh.length && !document.querySelector("dialog[open]")) setQueue(fresh);
+    } catch {
+      // offline or logged out: try again on the next check
+    } finally {
+      busy.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+    }
+    const onMessage = (e: MessageEvent) => e.data?.type === "open-review" && check(true);
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("review")) {
+      window.history.replaceState(null, "", window.location.pathname); // tidy the URL
+      check(true);
+    } else {
+      check();
+    }
+
+    const interval = setInterval(() => check(), 60_000);
+    const onVisible = () => check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timer.current);
+      document.removeEventListener("visibilitychange", onVisible);
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+    };
+  }, [check]);
+
+  if (!queue?.length) return null;
+  return (
+    <ReviewDialog
+      cards={queue}
+      onClose={(skipped) => {
+        skipped.forEach((id) => dismissed.current.add(id)); // closed without answering: don't pop them again this visit
+        setQueue(null);
+        check();
+      }}
+    />
+  );
+}
+
+function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped: string[]) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [i, setI] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [remind, setRemind] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const card = cards[i];
+
+  useEffect(() => ref.current?.showModal(), []);
+
+  const next = (message: string) => {
+    setNote(message);
+    if (i + 1 < cards.length) {
+      setI(i + 1);
+      setFlipped(false);
+    } else {
+      setTimeout(() => ref.current?.close(), 700);
+    }
+  };
+
+  const rate = async (rating: Rating) => {
+    setBusy(true);
+    const r = await reviewCard(card.id, rating);
+    setBusy(false);
+    next("error" in r ? r.error : `✓ Back ${formatUntil(r.dueAt)}`);
+  };
+
+  const remindAt = async (when: Date) => {
+    setBusy(true);
+    const r = await remindCard(card.id, when.toISOString());
+    setBusy(false);
+    next("error" in r ? r.error : `⏰ Reminder set ${formatUntil(r.dueAt)}`);
+  };
+
+  // Keyboard: Space flips, 1/2/3 rate once flipped.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (remind || busy || (e.target as HTMLElement).closest("input, textarea")) return;
+      if (e.key === " ") {
+        e.preventDefault();
+        setFlipped((f) => !f);
+      } else if (flipped && ["1", "2", "3"].includes(e.key)) {
+        rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const face = "flip-face card flex h-full min-h-0 flex-col px-5 pt-4 pb-5 text-center";
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={() => onClose(cards.slice(i).map((c) => c.id))}
+      className="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-3xl bg-neutral-50 p-0 text-neutral-900 shadow-2xl backdrop:bg-neutral-950/50 backdrop:backdrop-blur-[2px] dark:bg-neutral-950 dark:text-neutral-100"
+    >
+      <div className="flex h-[min(34rem,calc(100dvh-2rem))] flex-col gap-3 p-4">
+        <div className="flex shrink-0 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-semibold">Time to review</h2>
+            <p className="truncate text-sm text-neutral-500">
+              {card.deckTitle} · {i + 1} of {cards.length}
+            </p>
+          </div>
+          <button className="btn-icon -mr-1" aria-label="Close" onClick={() => ref.current?.close()}>
+            <XIcon />
+          </button>
+        </div>
+
+        <div className="flip min-h-0 flex-1 cursor-pointer select-none" onClick={() => setFlipped((f) => !f)} role="button">
+          <div key={card.id} className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
+            <div className={face}>
+              <span className="shrink-0 text-xs font-semibold tracking-widest text-neutral-400 uppercase">Question</span>
+              <FitText text={card.prompt} className="font-medium" />
+            </div>
+            <div className={`${face} flip-back`}>
+              <span className="shrink-0 text-xs font-semibold tracking-widest text-indigo-500 uppercase">Answer</span>
+              <FitText text={card.answer} className="font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <div className="shrink-0">
+          {flipped ? (
+            <RatingBar interval={card.interval} busy={busy} onRate={rate} onRemind={() => setRemind(true)} />
+          ) : (
+            <button className="btn btn-primary w-full" onClick={() => setFlipped(true)}>
+              Show answer
+            </button>
+          )}
+          <p className="mt-2 h-4 text-center text-xs text-neutral-500">{note}</p>
+        </div>
+      </div>
+      {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}
+    </dialog>
+  );
+}

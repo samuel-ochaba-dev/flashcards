@@ -12,4 +12,10 @@ export type DeckInput = {
 
 export type Deck = { id: string; title: string; description: string | null };
 
-export type Card = Question & { id: string; deck_id: string; position: number };
+export type Card = Question & {
+  id: string;
+  deck_id: string;
+  position: number;
+  due_at?: string | null; // next reminder
+  interval_minutes?: number; // spaced-repetition interval
+};

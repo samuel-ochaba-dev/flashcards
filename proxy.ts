@@ -12,5 +12,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Public: static files, the app manifest/icons/service worker (needed before login),
+  // and the cron endpoint (it checks its own secret).
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icon-192.png|icon-512.png|apple-touch-icon.png|api/reminders).*)",
+  ],
 };

@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { logout } from "./actions";
 import DeckList from "@/components/DeckList";
 import { PlusIcon } from "@/components/icons";
+import NotificationsButton from "@/components/NotificationsButton";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +24,12 @@ export default async function Home() {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="mb-5 flex shrink-0 items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">Decks</h1>
-        <Link href="/new" className="btn btn-primary">
-          <PlusIcon /> New deck
-        </Link>
+        <div className="flex items-center gap-1">
+          <NotificationsButton />
+          <Link href="/new" className="btn btn-primary">
+            <PlusIcon /> New deck
+          </Link>
+        </div>
       </header>
 
       {decks.length === 0 ? (

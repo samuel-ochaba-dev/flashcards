@@ -1,0 +1,53 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+
+// Text that picks the biggest font size (between min and max px) at which it fits its box.
+export default function FitText({
+  text,
+  className = "",
+  min = 9,
+  max = 30,
+}: {
+  text: string;
+  className?: string;
+  min?: number;
+  max?: number;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const p = textRef.current;
+    if (!box || !p) return;
+    const fit = () => {
+      let lo = min;
+      let hi = max;
+      let best = min;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        p.style.fontSize = `${mid}px`;
+        if (p.scrollHeight <= box.clientHeight && p.scrollWidth <= box.clientWidth) {
+          best = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+      p.style.fontSize = `${best}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [text, min, max]);
+
+  return (
+    <div ref={boxRef} className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden pt-2">
+      <p ref={textRef} className={`leading-snug whitespace-pre-line [overflow-wrap:anywhere] ${className}`}>
+        {text}
+      </p>
+    </div>
+  );
+}

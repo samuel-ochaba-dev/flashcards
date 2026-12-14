@@ -11,7 +11,7 @@ import Errors from "./Errors";
 import Pager from "./Pager";
 import { ChevronDownIcon, ChevronUpIcon, CopyIcon, PlusIcon, TrashIcon } from "./icons";
 
-type EditCard = CardFields & { key: string };
+type EditCard = CardFields & { key: string; id?: string }; // id: existing card (keeps its reminders)
 
 const ROW = 56; // px per card row in the list
 
@@ -24,7 +24,7 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description ?? "");
   const [cards, setCards] = useState<EditCard[]>(() =>
-    initial.questions.map((q) => ({ key: newKey(), prompt: q.prompt, answer: q.answer })),
+    initial.questions.map((q) => ({ key: newKey(), id: (q as { id?: string }).id, prompt: q.prompt, answer: q.answer })),
   );
   // null = popup closed; { key: null } = adding a new card; { key } = editing that card
   const [dialog, setDialog] = useState<{ key: string | null } | null>(null);
@@ -89,7 +89,11 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     setErrors(errors);
     if (!deck) return;
     start(async () => {
-      const result = await saveDeck(deckId, deck);
+      const result = await saveDeck(
+        deckId,
+        deck,
+        cards.map((c) => c.id ?? null),
+      );
       if (result?.errors.length) setErrors(result.errors);
     });
   };

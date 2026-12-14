@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { Card, Deck } from "@/lib/types";
+import { remindCard, reviewCard } from "@/app/reminder-actions";
+import { formatUntil, type Rating } from "@/lib/schedule";
 import AddCardButton from "./AddCardButton";
 import BackLink from "./BackLink";
+import FitText from "./FitText";
+import RatingBar from "./RatingBar";
+import RemindDialog from "./RemindDialog";
 import { ArrowLeftIcon, ArrowRightIcon, PencilIcon } from "./icons";
 
 export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
@@ -43,7 +48,39 @@ export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
 function Flashcards({ cards }: { cards: Card[] }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [intervals, setIntervals] = useState<Record<string, number>>({}); // updated after rating
+  const [busy, setBusy] = useState(false);
+  const [remind, setRemind] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const i = Math.min(index, cards.length - 1);
+  const card = cards[i];
+  const interval = intervals[card.id] ?? card.interval_minutes ?? 0;
+
+  // After rating / setting a reminder: show when it comes back, then move on.
+  const done = (message: string) => {
+    setNote(message);
+    setTimeout(() => setNote(null), 2500);
+    if (i < cards.length - 1) {
+      setIndex(i + 1);
+      setFlipped(false);
+    }
+  };
+
+  const rate = async (rating: Rating) => {
+    setBusy(true);
+    const r = await reviewCard(card.id, rating);
+    setBusy(false);
+    if ("error" in r) return done(r.error);
+    setIntervals((m) => ({ ...m, [card.id]: r.interval }));
+    done(`✓ Back ${formatUntil(r.dueAt)}`);
+  };
+
+  const remindAt = async (when: Date) => {
+    setBusy(true);
+    const r = await remindCard(card.id, when.toISOString());
+    setBusy(false);
+    done("error" in r ? r.error : `⏰ Reminder ${formatUntil(r.dueAt)}`);
+  };
 
   const go = useCallback(
     (dir: number) => {
@@ -63,12 +100,11 @@ function Flashcards({ cards }: { cards: Card[] }) {
         if (!e.repeat) setFlipped((f) => !f);
       } else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
+      else if (flipped && !busy && ["1", "2", "3"].includes(e.key)) rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
-
-  const card = cards[i];
+  });
   const face = "flip-face card flex h-full min-h-0 flex-col px-5 pt-4 pb-5 text-center sm:px-8 sm:pt-5 sm:pb-7";
   const sideLabel = "shrink-0 text-xs font-semibold tracking-widest uppercase";
 
@@ -101,7 +137,15 @@ function Flashcards({ cards }: { cards: Card[] }) {
         </div>
       </div>
 
-      <div className="mt-4 flex shrink-0 items-center justify-between gap-4">
+      {/* Once the answer shows: how well did you know it? (schedules the next reminder) */}
+      {flipped && (
+        <div className="mt-3 shrink-0">
+          <RatingBar interval={interval} busy={busy} onRate={rate} onRemind={() => setRemind(true)} />
+        </div>
+      )}
+      {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}
+
+      <div className="mt-3 flex shrink-0 items-center justify-between gap-4">
         <button
           className="btn-icon h-14 w-14 bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
           aria-label="Previous card"
@@ -118,7 +162,11 @@ function Flashcards({ cards }: { cards: Card[] }) {
             Card {i + 1} of {cards.length}
           </p>
           <p className="mt-0.5 text-xs text-neutral-400">
-            Tap to flip<span className="hidden sm:inline"> · Space, ← →</span>
+            {note ?? (
+              <>
+                Tap to flip<span className="hidden sm:inline"> · Space, ← →{flipped && ", 1 2 3"}</span>
+              </>
+            )}
           </p>
         </div>
         <button
@@ -133,46 +181,6 @@ function Flashcards({ cards }: { cards: Card[] }) {
           <ArrowRightIcon />
         </button>
       </div>
-    </div>
-  );
-}
-
-// Text that picks the biggest font size (between min and max px) at which it fits its box.
-function FitText({ text, className = "", min = 9, max = 30 }: { text: string; className?: string; min?: number; max?: number }) {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLParagraphElement>(null);
-
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    const p = textRef.current;
-    if (!box || !p) return;
-    const fit = () => {
-      let lo = min;
-      let hi = max;
-      let best = min;
-      while (lo <= hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        p.style.fontSize = `${mid}px`;
-        if (p.scrollHeight <= box.clientHeight && p.scrollWidth <= box.clientWidth) {
-          best = mid;
-          lo = mid + 1;
-        } else {
-          hi = mid - 1;
-        }
-      }
-      p.style.fontSize = `${best}px`;
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(box);
-    return () => ro.disconnect();
-  }, [text, min, max]);
-
-  return (
-    <div ref={boxRef} className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden pt-2">
-      <p ref={textRef} className={`leading-snug whitespace-pre-line [overflow-wrap:anywhere] ${className}`}>
-        {text}
-      </p>
     </div>
   );
 }
