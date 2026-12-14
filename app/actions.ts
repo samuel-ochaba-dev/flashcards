@@ -7,8 +7,8 @@ import { db } from "@/lib/supabase";
 import { SESSION_COOKIE, createSessionToken } from "@/lib/auth";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { requireUser } from "@/lib/session";
-import { ownsDeck } from "@/lib/data";
-import { validateDeck } from "@/lib/format";
+import { getDeck, ownsDeck } from "@/lib/data";
+import { toExportJson, validateDeck } from "@/lib/format";
 
 // Log in or create an account (form field "mode" = "login" | "signup").
 export async function authenticate(_prev: string | null, form: FormData): Promise<string | null> {
@@ -152,6 +152,18 @@ export async function addCard(deckId: string, input: { prompt: string; answer: s
 
   revalidatePath("/", "layout");
   return null;
+}
+
+// The deck as JSON (same format "Paste JSON" imports), or null if it isn't yours.
+export async function exportDeck(id: string): Promise<string | null> {
+  const user = await requireUser();
+  const data = await getDeck(id, user.id);
+  if (!data) return null;
+  return toExportJson({
+    title: data.deck.title,
+    description: data.deck.description,
+    questions: data.cards.map(({ prompt, answer }) => ({ prompt, answer })),
+  });
 }
 
 export async function deleteDeck(id: string) {

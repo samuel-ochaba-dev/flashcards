@@ -53,12 +53,8 @@ function ImportJson() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="shrink-0 text-sm text-neutral-600 dark:text-neutral-400">
-        A <code className="font-mono text-[13px]">title</code>, optional{" "}
-        <code className="font-mono text-[13px]">description</code>, and{" "}
-        <code className="font-mono text-[13px]">questions</code> with a{" "}
-        <code className="font-mono text-[13px]">prompt</code> +{" "}
-        <code className="font-mono text-[13px]">answer</code>. A bare array of questions works too.
+      <p className="shrink-0 text-sm text-neutral-500 dark:text-neutral-400">
+        Replace the example with your deck: a title, an optional description, and questions with a prompt and an answer.
       </p>
       <textarea
         className="input min-h-0 flex-1 resize-none font-mono sm:text-sm"

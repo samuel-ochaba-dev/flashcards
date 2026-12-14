@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { XIcon } from "./icons";
+import { ChevronDownIcon, ChevronUpIcon, TrashIcon, XIcon } from "./icons";
 
 export type CardFields = { prompt: string; answer: string };
 
@@ -11,12 +11,18 @@ export default function CardDialog({
   heading,
   initial = { prompt: "", answer: "" },
   isNew,
+  position,
+  onMove,
+  onDelete,
   onSubmit,
   onClose,
 }: {
   heading: string;
   initial?: CardFields;
   isNew: boolean;
+  position?: { index: number; total: number }; // editing: where the card is in the deck
+  onMove?: (dir: -1 | 1) => void;
+  onDelete?: () => void;
   onSubmit: (fields: CardFields) => void | string | null | Promise<string | null>;
   onClose: () => void;
 }) {
@@ -74,6 +80,11 @@ export default function CardDialog({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{heading}</h2>
+            {position && (
+              <p className="text-sm text-neutral-500">
+                Card {position.index + 1} of {position.total}
+              </p>
+            )}
             {added > 0 && (
               <p className="text-sm text-green-600 dark:text-green-400">
                 ✓ {added} card{added === 1 ? "" : "s"} added
@@ -107,7 +118,7 @@ export default function CardDialog({
 
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-        <div className="flex gap-2 pt-1">
+        <div className="flex items-center gap-2 pt-1">
           {isNew ? (
             <>
               <button type="button" className="btn btn-secondary flex-1" disabled={!ready} onClick={() => submit(true)}>
@@ -118,9 +129,33 @@ export default function CardDialog({
               </button>
             </>
           ) : (
-            <button type="submit" className="btn btn-primary flex-1" disabled={!ready}>
-              Done
-            </button>
+            <>
+              {onDelete && (
+                <button type="button" className="btn-icon h-12 w-12 hover:text-red-600 dark:hover:text-red-400" aria-label="Delete card" title="Delete card" onClick={onDelete}>
+                  <TrashIcon />
+                </button>
+              )}
+              {onMove && position && (
+                <>
+                  <button type="button" className="btn-icon h-12 w-12" aria-label="Move up" title="Move up" disabled={position.index === 0} onClick={() => onMove(-1)}>
+                    <ChevronUpIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-icon h-12 w-12"
+                    aria-label="Move down"
+                    title="Move down"
+                    disabled={position.index === position.total - 1}
+                    onClick={() => onMove(1)}
+                  >
+                    <ChevronDownIcon />
+                  </button>
+                </>
+              )}
+              <button type="submit" className="btn btn-primary ml-auto flex-1 sm:max-w-40" disabled={!ready}>
+                Done
+              </button>
+            </>
           )}
         </div>
       </form>

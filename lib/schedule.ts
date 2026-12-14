@@ -4,8 +4,8 @@ export type Rating = "again" | "good" | "easy";
 const DAY = 24 * 60; // minutes
 const MAX = 365 * DAY;
 
-// How soon "Again" brings a card back. ⚠️ 5 seconds is a TESTING value: set it back to 600 (10 minutes) for real use.
-export const AGAIN_SECONDS = 5;
+// How soon "Again" brings a card back: 10 minutes. (Set to e.g. 5 to test reminders quickly.)
+export const AGAIN_SECONDS = 10 * 60;
 
 // Fired on window after a card is rated or given a reminder, so the due-card popup re-times itself at once.
 export const SCHEDULED_EVENT = "flashcards:scheduled";

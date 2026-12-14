@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DeckInput } from "@/lib/types";
 import { usePageSize } from "@/lib/usePageSize";
-import { toExportJson, validateDeck } from "@/lib/format";
+import { validateDeck } from "@/lib/format";
 import { saveDeck } from "@/app/actions";
 import CardDialog, { type CardFields } from "./CardDialog";
 import Errors from "./Errors";
 import Pager from "./Pager";
-import { ChevronDownIcon, ChevronUpIcon, CopyIcon, PlusIcon, TrashIcon } from "./icons";
+import { ChevronRightIcon, PlusIcon } from "./icons";
 
 type EditCard = CardFields & { key: string; id?: string }; // id: existing card (keeps its reminders)
 
@@ -29,8 +29,6 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
   // null = popup closed; { key: null } = adding a new card; { key } = editing that card
   const [dialog, setDialog] = useState<{ key: string | null } | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const [copied, setCopied] = useState(false);
-  const [exportText, setExportText] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [listRef, pageSize] = usePageSize(ROW);
   const [page, setPage] = useState(0);
@@ -62,17 +60,20 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, pending]);
 
-  const move = (i: number, dir: number) =>
-    setCards((cs) => {
-      const j = i + dir;
-      if (j < 0 || j >= cs.length) return cs;
-      const next = [...cs];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
+  const move = (key: string, dir: -1 | 1) => {
+    const i = cards.findIndex((c) => c.key === key);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= cards.length) return;
+    const next = [...cards];
+    [next[i], next[j]] = [next[j], next[i]];
+    setCards(next);
+    if (pageSize) setPage(Math.floor(j / pageSize)); // keep the moved card in view
+  };
 
   const remove = (key: string) => {
-    if (confirm("Delete this card?")) setCards((cs) => cs.filter((c) => c.key !== key));
+    if (!confirm("Delete this card?")) return;
+    setCards((cs) => cs.filter((c) => c.key !== key));
+    setDialog(null);
   };
 
   const submitCard = (fields: CardFields) => {
@@ -103,18 +104,8 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     router.push(deckId ? `/deck/${deckId}` : "/");
   };
 
-  const exportJson = async () => {
-    const json = toExportJson(toInput());
-    try {
-      await navigator.clipboard.writeText(json);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setExportText(json); // clipboard blocked: show it so it can be copied by hand
-    }
-  };
-
-  const editing = dialog?.key ? cards.find((c) => c.key === dialog.key) : undefined;
+  const editingIndex = dialog?.key ? cards.findIndex((c) => c.key === dialog.key) : -1;
+  const editing = editingIndex >= 0 ? cards[editingIndex] : undefined;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -140,16 +131,11 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
         <h2 className="font-semibold">
           Cards <span className="font-normal text-neutral-400">{cards.length}</span>
         </h2>
-        <div className="flex items-center gap-1">
-          {deckId && cards.length > 0 && (
-            <button className="btn btn-ghost min-h-10 px-3 text-sm" onClick={exportJson}>
-              <CopyIcon /> {copied ? "Copied!" : "Export JSON"}
-            </button>
-          )}
+        {cards.length > 0 && (
           <button className="btn btn-secondary min-h-10 px-3 text-sm" onClick={() => setDialog({ key: null })}>
             <PlusIcon /> Add card
           </button>
-        </div>
+        )}
       </div>
 
       {/* Fills the space left; shows as many cards as fit, with pages for the rest. */}
@@ -167,29 +153,19 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
             {shown.map((c, n) => {
               const i = first + n;
               return (
-                <li key={c.key} style={{ height: ROW }} className="flex items-center gap-1 pr-1 pl-4">
-                  <span className="w-7 shrink-0 text-sm text-neutral-400 tabular-nums">{i + 1}</span>
-                  <button className="min-w-0 flex-1 text-left" title="Edit card" onClick={() => setDialog({ key: c.key })}>
-                    <span className="block truncate font-medium">{c.prompt}</span>
-                    <span className="block truncate text-sm text-neutral-500">{c.answer}</span>
-                  </button>
-                  <button className="btn-icon h-10 w-10" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
-                    <ChevronUpIcon />
-                  </button>
+                <li key={c.key} style={{ height: ROW }}>
+                  {/* Tap a card to edit, move or delete it */}
                   <button
-                    className="btn-icon h-10 w-10"
-                    aria-label="Move down"
-                    disabled={i === cards.length - 1}
-                    onClick={() => move(i, 1)}
+                    className="flex h-full w-full items-center gap-1 pr-3 pl-4 text-left transition outline-none hover:bg-neutral-50 focus-visible:bg-indigo-50 dark:hover:bg-neutral-800/60 dark:focus-visible:bg-indigo-950/40"
+                    title="Edit card"
+                    onClick={() => setDialog({ key: c.key })}
                   >
-                    <ChevronDownIcon />
-                  </button>
-                  <button
-                    className="btn-icon h-10 w-10 hover:text-red-600 dark:hover:text-red-400"
-                    aria-label="Delete card"
-                    onClick={() => remove(c.key)}
-                  >
-                    <TrashIcon />
+                    <span className="w-7 shrink-0 text-sm text-neutral-400 tabular-nums">{i + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{c.prompt}</span>
+                      <span className="block truncate text-sm text-neutral-500">{c.answer}</span>
+                    </span>
+                    <ChevronRightIcon className="text-neutral-300 dark:text-neutral-600" />
                   </button>
                 </li>
               );
@@ -220,37 +196,13 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
           heading={editing ? "Edit card" : "New card"}
           initial={editing}
           isNew={!editing}
+          position={editing ? { index: editingIndex, total: cards.length } : undefined}
+          onMove={editing ? (dir) => move(editing.key, dir) : undefined}
+          onDelete={editing ? () => remove(editing.key) : undefined}
           onSubmit={submitCard}
           onClose={() => setDialog(null)}
         />
       )}
-      {exportText && <ExportDialog text={exportText} onClose={() => setExportText(null)} />}
     </div>
-  );
-}
-
-// Shown only if copying to the clipboard is blocked: the JSON, ready to copy by hand.
-function ExportDialog({ text, onClose }: { text: string; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => ref.current?.showModal(), []);
-  return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-lg rounded-3xl bg-white p-0 text-neutral-900 shadow-2xl backdrop:bg-neutral-950/40 dark:bg-neutral-900 dark:text-neutral-100"
-    >
-      <div className="flex h-[70dvh] flex-col gap-3 p-5">
-        <h2 className="text-lg font-semibold">Copy this JSON</h2>
-        <textarea
-          readOnly
-          className="input min-h-0 flex-1 resize-none font-mono text-sm"
-          value={text}
-          onFocus={(e) => e.target.select()}
-        />
-        <button className="btn btn-primary" onClick={() => ref.current?.close()}>
-          Done
-        </button>
-      </div>
-    </dialog>
   );
 }

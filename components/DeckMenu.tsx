@@ -2,19 +2,22 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { deleteDeck } from "@/app/actions";
-import { MoreIcon, PencilIcon, TrashIcon } from "./icons";
+import { deleteDeck, exportDeck } from "@/app/actions";
+import ExportDialog from "./ExportDialog";
+import { CopyIcon, MoreIcon, PencilIcon, TrashIcon } from "./icons";
 
-// "⋯" menu on a deck: Edit / Delete.
+// "⋯" menu on a deck: Edit / Export / Delete.
 export default function DeckMenu({ id, title }: { id: string; title: string }) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false); // open upwards when near the bottom of the screen
   const [pending, start] = useTransition();
+  const [json, setJson] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const toggle = () => {
     const rect = buttonRef.current?.getBoundingClientRect();
-    setUp(!!rect && rect.bottom + 130 > window.innerHeight);
+    setUp(!!rect && rect.bottom + 180 > window.innerHeight);
     setOpen((o) => !o);
   };
 
@@ -51,6 +54,21 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
             </Link>
             <button
               role="menuitem"
+              className="menu-item"
+              disabled={exporting}
+              onClick={async () => {
+                setExporting(true);
+                const text = await exportDeck(id).catch(() => null);
+                setExporting(false);
+                setOpen(false);
+                if (text) setJson(text);
+                else alert("Couldn't export this deck. Try again.");
+              }}
+            >
+              <CopyIcon className="text-neutral-400" /> {exporting ? "Exporting…" : "Export JSON"}
+            </button>
+            <button
+              role="menuitem"
               className="menu-item text-red-600 dark:text-red-400"
               onClick={() => {
                 setOpen(false);
@@ -64,6 +82,7 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
           </div>
         </>
       )}
+      {json && <ExportDialog title={title} text={json} onClose={() => setJson(null)} />}
     </div>
   );
 }

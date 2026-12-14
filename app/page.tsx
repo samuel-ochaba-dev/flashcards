@@ -26,9 +26,11 @@ export default async function Home() {
         <h1 className="text-3xl font-bold tracking-tight">Decks</h1>
         <div className="flex items-center gap-1">
           <NotificationsButton />
-          <Link href="/new" className="btn btn-primary">
-            <PlusIcon /> New deck
-          </Link>
+          {decks.length > 0 && (
+            <Link href="/new" className="btn btn-primary">
+              <PlusIcon /> New deck
+            </Link>
+          )}
         </div>
       </header>
 
