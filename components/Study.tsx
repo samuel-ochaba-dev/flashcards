@@ -4,54 +4,71 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { Card, Deck } from "@/lib/types";
 import { remindCard, reviewCard } from "@/app/reminder-actions";
+import { accentFor, initialOf } from "@/lib/accent";
 import { SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
 import AddCardButton from "./AddCardButton";
-import BackLink from "./BackLink";
-import FitText from "./FitText";
+import CardStack from "./CardStack";
+import FlipCard from "./FlipCard";
+import PageHeader from "./PageHeader";
 import RatingBar from "./RatingBar";
 import RemindDialog from "./RemindDialog";
-import { ArrowLeftIcon, ArrowRightIcon, PencilIcon } from "./icons";
+import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, PencilIcon } from "./icons";
 
 export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
+  const accent = accentFor(deck.id);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <nav className="grid shrink-0 grid-cols-[5.5rem_1fr_5.5rem] items-center">
-        <BackLink />
-        <header className="min-w-0 text-center" title={deck.description ? `${deck.title}\n${deck.description}` : deck.title}>
-          <h1 className="truncate text-lg leading-tight font-semibold">{deck.title}</h1>
-          {deck.description && <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">{deck.description}</p>}
-        </header>
-        <div className="-mr-2 flex items-center justify-end">
-          <AddCardButton deckId={deck.id} deckTitle={deck.title} />
-          <Link href={`/deck/${deck.id}/edit`} className="btn-icon" aria-label="Edit deck" title="Edit deck">
-            <PencilIcon />
-          </Link>
-        </div>
-      </nav>
+    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+      <PageHeader
+        back="/"
+        eyebrow={`Studying · ${cards.length} card${cards.length === 1 ? "" : "s"}`}
+        title={deck.title}
+        subtitle={deck.description}
+        tile={
+          <span
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-base font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
+            style={{ background: `linear-gradient(135deg, ${accent}, color-mix(in oklab, ${accent} 70%, black))` }}
+            aria-hidden
+          >
+            {initialOf(deck.title)}
+          </span>
+        }
+        actions={
+          <>
+            <AddCardButton deckId={deck.id} deckTitle={deck.title} />
+            <Link href={`/deck/${deck.id}/edit`} className="btn-icon" aria-label="Edit deck" title="Edit deck">
+              <PencilIcon />
+            </Link>
+          </>
+        }
+      />
 
       {cards.length === 0 ? (
-        <div className="mt-4 flex flex-1 items-center justify-center">
-          <div className="card flex w-full flex-col items-center gap-2 px-6 py-12 text-center">
-            <p className="text-lg font-semibold">No cards yet</p>
-            <p className="mb-4 text-neutral-500">Add your first card to start studying.</p>
+        <div className="mt-4 flex min-h-0 flex-1">
+          <div className="card flex w-full flex-col items-center justify-center gap-2 px-6 text-center">
+            <CardStack className="mb-3 [@media(max-height:560px)]:hidden" />
+            <p className="text-lg font-bold">This deck is empty</p>
+            <p className="mb-3 max-w-xs text-muted">Add a few cards: a question on the front, the answer on the back.</p>
             <AddCardButton deckId={deck.id} deckTitle={deck.title} variant="primary" />
           </div>
         </div>
       ) : (
-        <Flashcards cards={cards} />
+        <Flashcards cards={cards} accent={accent} />
       )}
     </div>
   );
 }
 
-function Flashcards({ cards }: { cards: Card[] }) {
+type Tally = Record<Rating, number>;
+
+function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [finished, setFinished] = useState(false);
   const [intervals, setIntervals] = useState<Record<string, number>>({}); // updated after rating
+  const [tally, setTally] = useState<Tally>({ again: 0, good: 0, easy: 0 });
   const [busy, setBusy] = useState(false);
   const [remind, setRemind] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const i = Math.min(index, cards.length - 1);
   const card = cards[i];
   const last = i === cards.length - 1;
@@ -60,7 +77,7 @@ function Flashcards({ cards }: { cards: Card[] }) {
   // After rating / setting a reminder: show when it comes back, then move on.
   const done = (message: string) => {
     window.dispatchEvent(new Event(SCHEDULED_EVENT));
-    setNote(message);
+    setNote({ text: message, ok: true });
     setTimeout(() => setNote(null), 2500);
     if (last) setFinished(true);
     else setIndex(i + 1);
@@ -71,17 +88,18 @@ function Flashcards({ cards }: { cards: Card[] }) {
     setBusy(true);
     const r = await reviewCard(card.id, rating);
     setBusy(false);
-    if ("error" in r) return setNote(r.error);
+    if ("error" in r) return setNote({ text: r.error, ok: false });
     setIntervals((m) => ({ ...m, [card.id]: r.interval }));
-    done(`✓ Back ${formatUntil(r.dueAt)}`);
+    setTally((t) => ({ ...t, [rating]: t[rating] + 1 }));
+    done(`Back ${formatUntil(r.dueAt)}`);
   };
 
   const remindAt = async (when: Date) => {
     setBusy(true);
     const r = await remindCard(card.id, when.toISOString());
     setBusy(false);
-    if ("error" in r) return setNote(r.error);
-    done(`⏰ Reminder ${formatUntil(r.dueAt)}`);
+    if ("error" in r) return setNote({ text: r.error, ok: false });
+    done(`Reminder ${formatUntil(r.dueAt)}`);
   };
 
   const go = useCallback(
@@ -96,6 +114,7 @@ function Flashcards({ cards }: { cards: Card[] }) {
     setIndex(0);
     setFlipped(false);
     setFinished(false);
+    setTally({ again: 0, good: 0, easy: 0 });
   };
 
   useEffect(() => {
@@ -114,61 +133,80 @@ function Flashcards({ cards }: { cards: Card[] }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const face = "flip-face card flex h-full min-h-0 flex-col px-5 pt-4 pb-5 text-center sm:px-8 sm:pt-5 sm:pb-7";
-  const sideLabel = "shrink-0 text-xs font-semibold tracking-widest uppercase";
   const navButton = "btn btn-secondary min-h-13 w-13 shrink-0 px-0";
+  const position = finished ? cards.length : i + 1;
+  const rated = tally.again + tally.good + tally.easy;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Progress */}
-      <div className="mt-2 mb-3 flex shrink-0 items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
+      <div className="mt-3 mb-3 flex shrink-0 items-center gap-3 sm:mt-4">
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink/8 ring-1 ring-line ring-inset">
           <div
-            className="h-full rounded-full bg-indigo-500 transition-[width] duration-300"
-            style={{ width: `${((finished ? cards.length : i + 1) / cards.length) * 100}%` }}
+            className="h-full rounded-full transition-[width] duration-300"
+            style={{ width: `${(position / cards.length) * 100}%`, background: accent }}
           />
         </div>
-        <span className="text-xs font-medium text-neutral-500 tabular-nums">
-          {finished ? cards.length : i + 1} / {cards.length}
+        <span className="chip bg-surface text-ink tabular-nums ring-1 ring-line">
+          {position} / {cards.length}
         </span>
       </div>
 
-      {finished ? (
-        <div className="card flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
-          <p className="text-4xl">🎉</p>
-          <p className="mt-2 text-xl font-semibold">All done</p>
-          <p className="text-neutral-500">
-            You went through all {cards.length} card{cards.length === 1 ? "" : "s"}. Due cards will pop up when it&apos;s time.
-          </p>
-        </div>
-      ) : (
-        /* The card takes all the space that's left. */
-        <div
-          className="flip min-h-0 flex-1 cursor-pointer select-none"
-          onClick={() => setFlipped((f) => !f)}
-          role="button"
-          aria-label={flipped ? "Show question" : "Show answer"}
-        >
-          {/* key={i}: a new card mounts fresh, so it always starts on its front without animating */}
-          <div key={i} className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
-            <div className={face}>
-              <span className={`${sideLabel} text-neutral-400`}>Question</span>
-              <FitText text={card.prompt} className="font-medium" />
-            </div>
-            <div className={`${face} flip-back`}>
-              <span className={`${sideLabel} text-indigo-500`}>Answer</span>
-              <FitText text={card.answer} className="font-bold" />
-            </div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* "Back in 10 min" etc.: floats over the card, so nothing jumps */}
+        {note && (
+          <div className="pointer-events-none absolute inset-x-0 -top-1 z-10 flex justify-center">
+            <span role="status" className="chip h-8 bg-ink px-3.5 text-[13px] text-canvas shadow-lg">
+              {note.ok ? <CheckIcon className="text-emerald-400" /> : <AlertIcon className="text-rose-400" />} {note.text}
+            </span>
           </div>
-        </div>
-      )}
+        )}
+
+        {finished ? (
+          <div className="card flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden px-6 text-center">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-linear-to-br from-emerald-400 to-emerald-600 text-3xl text-white shadow-[0_10px_24px_-8px_rgb(5_150_105/0.6)] [@media(max-height:560px)]:hidden">
+              <CheckIcon />
+            </span>
+            <p className="mt-3 text-xl font-bold">Deck complete</p>
+            <p className="max-w-sm text-muted">
+              You went through all {cards.length} card{cards.length === 1 ? "" : "s"}. Due cards will pop up when it&apos;s time.
+            </p>
+            {rated > 0 && (
+              <div className="mt-4 grid w-full max-w-sm grid-cols-3 gap-2">
+                {(
+                  [
+                    ["again", "Again", "text-rose-600 dark:text-rose-300"],
+                    ["good", "Good", "text-brand-600 dark:text-brand-300"],
+                    ["easy", "Easy", "text-emerald-600 dark:text-emerald-300"],
+                  ] as const
+                ).map(([key, label, color]) => (
+                  <div key={key} className="rounded-xl bg-surface-2 px-2 py-2.5 ring-1 ring-line">
+                    <p className={`text-2xl leading-none font-bold tabular-nums ${color}`}>{tally[key]}</p>
+                    <p className="mt-1 text-xs font-semibold text-muted">{label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <FlipCard
+            cardKey={i}
+            prompt={card.prompt}
+            answer={card.answer}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
+            accent={accent}
+            corner={`#${i + 1}`}
+          />
+        )}
+      </div>
 
       {/* One row of controls: move / show answer, or (answer showing) how well did you know it? */}
       <div className="mt-3 shrink-0">
         {finished ? (
           <div className="flex gap-2">
             <Link href="/" className="btn btn-secondary min-h-13 flex-1">
-              Decks
+              All decks
             </Link>
             <button className="btn btn-primary min-h-13 flex-1" onClick={restart}>
               Study again
@@ -205,15 +243,29 @@ function Flashcards({ cards }: { cards: Card[] }) {
             </button>
           </div>
         )}
-        <p className={`mt-2 h-4 text-center text-xs text-neutral-500 dark:text-neutral-400 ${note ? "" : "hidden sm:block"}`}>
-          {note ?? (
-            <span className="hidden text-neutral-400 sm:inline dark:text-neutral-500">
-              {finished ? "" : flipped ? "Rate with 1 · 2 · 3 · Space to flip back" : "Space to flip · ← → to move"}
-            </span>
-          )}
-        </p>
+        {!finished && (
+          <p className="mt-2.5 hidden h-4 items-center justify-center gap-1.5 text-xs text-muted sm:flex">
+            {flipped ? (
+              <>
+                <Kbd>1</Kbd> <Kbd>2</Kbd> <Kbd>3</Kbd> to rate · <Kbd>Space</Kbd> to flip back
+              </>
+            ) : (
+              <>
+                <Kbd>Space</Kbd> to flip · <Kbd>←</Kbd> <Kbd>→</Kbd> to move
+              </>
+            )}
+          </p>
+        )}
       </div>
       {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}
     </div>
+  );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-surface px-1.5 font-sans text-[11px] font-semibold text-ink ring-1 ring-line shadow-[0_1px_0_var(--line)]">
+      {children}
+    </kbd>
   );
 }

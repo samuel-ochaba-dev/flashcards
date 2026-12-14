@@ -1,21 +1,15 @@
 import Link from "next/link";
 import { ArrowLeftIcon } from "./icons";
 
-// Back link; without a label it's a round icon button.
-export default function BackLink({ href = "/", label }: { href?: string; label?: string }) {
-  if (!label) {
-    return (
-      <Link href={href} className="btn-icon -ml-2.5" aria-label="Back">
-        <ArrowLeftIcon />
-      </Link>
-    );
-  }
+// Back button: a small raised square, like the rest of the app's controls.
+export default function BackLink({ href = "/" }: { href?: string }) {
   return (
     <Link
       href={href}
-      className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm text-neutral-500 transition hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+      aria-label="Back"
+      className="btn-icon h-10 w-10 bg-surface text-ink ring-1 ring-line shadow-[0_1px_2px_rgb(16_24_40/0.05)] hover:bg-surface-2"
     >
-      <ArrowLeftIcon /> {label}
+      <ArrowLeftIcon />
     </Link>
   );
 }

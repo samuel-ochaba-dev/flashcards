@@ -9,6 +9,8 @@ export const AGAIN_SECONDS = 10 * 60;
 
 // Fired on window after a card is rated or given a reminder, so the due-card popup re-times itself at once.
 export const SCHEDULED_EVENT = "flashcards:scheduled";
+// Fired by "Review now": opens the due-card popup straight away.
+export const REVIEW_EVENT = "flashcards:review";
 
 // The interval to remember for the card (drives how far "Good"/"Easy" jump next time). "Again" resets it.
 export function nextInterval(prevMinutes: number, rating: Rating): number {

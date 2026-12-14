@@ -51,3 +51,25 @@ export const ClockIcon = (p: P) => (
     <path d="M12 7v5l3 2" />
   </Svg>
 );
+export const CheckIcon = (p: P) => <Svg {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Svg>;
+export const AlertIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v4.5M12 16h.01" />
+  </Svg>
+);
+export const CodeIcon = (p: P) => <Svg {...p}><path d="m8 7-5 5 5 5M16 7l5 5-5 5" /></Svg>;
+export const LayersIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="7" width="14" height="13" rx="2" />
+    <path d="M7 4h12a2 2 0 0 1 2 2v11" />
+  </Svg>
+);
+export const RotateIcon = (p: P) => <Svg {...p}><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5" /></Svg>;
+export const VolumeIcon = (p: P) => <Svg {...p}><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></Svg>;
+export const PhoneIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+    <path d="M11 18h2M3 9v6M21 9v6" />
+  </Svg>
+);

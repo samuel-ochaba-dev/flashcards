@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/reminder-actions";
 import { buzz, canVibrate, isIPhone, playAlarm, setSoundOn, setVibrateOn, soundOn, vibrateOn } from "@/lib/alarm";
-import { BellIcon, XIcon } from "./icons";
+import { DialogFooter, DialogHeader, IconTile, dialogClass } from "./Dialog";
+import { BellIcon, PhoneIcon, VolumeIcon } from "./icons";
 
 type Status = "checking" | "unsupported" | "install-ios" | "blocked" | "off" | "on";
 
@@ -39,13 +40,13 @@ export default function NotificationsButton() {
   return (
     <>
       <button
-        className={`btn-icon relative ${on ? "text-indigo-600 dark:text-indigo-400" : ""}`}
+        className={`btn-icon relative ${on ? "text-brand-600 dark:text-brand-400" : ""}`}
         aria-label="Notifications"
         title="Notifications"
         onClick={() => setOpen(true)}
       >
         <BellIcon />
-        {on && <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-indigo-500" />}
+        {on && <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-brand-500" />}
       </button>
       {open && <NotificationsDialog onClose={() => setOpen(false)} />}
     </>
@@ -59,7 +60,7 @@ function Switch({ on, label, onToggle }: { on: boolean; label: string; onToggle:
       aria-checked={on}
       aria-label={label}
       onClick={onToggle}
-      className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition ${on ? "bg-indigo-600" : "bg-neutral-300 dark:bg-neutral-600"}`}
+      className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition ${on ? "bg-brand-600 dark:bg-brand-500" : "bg-ink/15"}`}
     >
       <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
     </button>
@@ -87,48 +88,67 @@ function AlertSettings() {
     setNote(ok ? "Felt nothing? Turn on vibration in your phone's settings (and check Do Not Disturb)." : "Your phone blocked it. Tap anywhere on the page, then try again.");
   };
 
-  const row = "flex items-center gap-3";
-  const action = "btn btn-ghost -my-2 min-h-10 px-3 text-sm";
+  const action = "btn btn-ghost -my-2 min-h-9 px-2.5 text-sm";
   return (
-    <div className="space-y-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800">
-      <div className={row}>
-        <Switch
-          on={sound}
-          label="Chime when a card pops up"
-          onToggle={() => {
-            setSoundOn(!sound);
-            setSound(!sound);
-            setNote(null);
-          }}
-        />
-        <span className="flex-1 text-sm font-medium">Chime</span>
-        <button className={action} onClick={playSound}>
-          Play
-        </button>
-      </div>
-      {phone === "android" && (
-        <div className={row}>
+    <div className="space-y-2">
+      <SectionLabel>In the app</SectionLabel>
+      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+        <SettingRow icon={<VolumeIcon />} title="Chime" text="Plays when a card pops up">
+          <button className={action} onClick={playSound}>
+            Play
+          </button>
           <Switch
-            on={vibrate}
-            label="Vibrate when a card pops up"
+            on={sound}
+            label="Chime when a card pops up"
             onToggle={() => {
-              setVibrateOn(!vibrate);
-              setVibrate(!vibrate);
+              setSoundOn(!sound);
+              setSound(!sound);
               setNote(null);
             }}
           />
-          <span className="flex-1 text-sm font-medium">Vibrate</span>
-          <button className={action} onClick={tryVibrate}>
-            Try
-          </button>
-        </div>
-      )}
+        </SettingRow>
+        {phone === "android" && (
+          <SettingRow icon={<PhoneIcon />} title="Vibrate" text="Buzzes when a card pops up">
+            <button className={action} onClick={tryVibrate}>
+              Try
+            </button>
+            <Switch
+              on={vibrate}
+              label="Vibrate when a card pops up"
+              onToggle={() => {
+                setVibrateOn(!vibrate);
+                setVibrate(!vibrate);
+                setNote(null);
+              }}
+            />
+          </SettingRow>
+        )}
+      </div>
       {phone === "iphone" && (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="px-1 text-xs text-muted">
           iPhones don&apos;t let web apps vibrate. Reminder notifications buzz instead: Settings → Sounds &amp; Haptics.
         </p>
       )}
-      {note && <p className="text-xs text-neutral-500 dark:text-neutral-400">{note}</p>}
+      {note && <p className="px-1 text-xs text-muted">{note}</p>}
+    </div>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="px-1 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{children}</p>;
+}
+
+function SettingRow({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 px-3.5 py-3">
+      <IconTile tone="slate" size="h-9 w-9">
+        {icon}
+      </IconTile>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm leading-tight font-semibold">{title}</p>
+        <div className="mt-0.5 text-xs text-muted">{text}</div>
+      </div>
+      {children}
     </div>
   );
 }
@@ -205,78 +225,87 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const pill =
+    status === "on"
+      ? ["On", "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/25"]
+      : status === "blocked"
+        ? ["Blocked", "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/25"]
+        : status === "checking"
+          ? null
+          : ["Off", "bg-surface-2 text-muted ring-line"];
+
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-sm rounded-3xl bg-white p-0 text-neutral-900 shadow-2xl backdrop:bg-neutral-950/40 dark:bg-neutral-900 dark:text-neutral-100"
+      className={dialogClass("max-w-md")}
     >
-      <div className="space-y-4 p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Reminders</h2>
-          <button className="btn-icon -mr-2" aria-label="Close" onClick={() => ref.current?.close()}>
-            <XIcon />
-          </button>
-        </div>
+      <DialogHeader icon={<BellIcon />} title="Reminders" subtitle="How due cards reach you" onClose={() => ref.current?.close()} />
 
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          Cards you rate (or set a time for with the clock) pop up here with a chime when they&apos;re due. Turn on
-          notifications to get them on this device even when the app is closed.
-        </p>
-
+      <div className="space-y-4 px-5 pb-5">
         <AlertSettings />
 
-        {status === "checking" && <p className="text-sm text-neutral-500">Checking this device…</p>}
+        <div className="space-y-2">
+          <SectionLabel>On this device</SectionLabel>
+          <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+            <SettingRow
+              icon={<BellIcon />}
+              title="Notifications"
+              text={status === "on" ? "On for this device" : "Get due cards even when the app is closed"}
+            >
+              {pill && <span className={`chip ring-1 ${pill[1]}`}>{pill[0]}</span>}
+            </SettingRow>
 
-        {status === "install-ios" && (
-          <ol className="list-decimal space-y-1 rounded-xl bg-indigo-50 py-3 pr-3 pl-8 text-sm dark:bg-indigo-950/40">
-            <li>
-              Tap the <strong>Share</strong> button in Safari.
-            </li>
-            <li>
-              Choose <strong>Add to Home Screen</strong>.
-            </li>
-            <li>Open Flashcards from your home screen, then tap the bell again.</li>
-          </ol>
-        )}
+            {status === "checking" && <p className="border-t border-line px-3.5 py-3 text-sm text-muted">Checking this device…</p>}
 
-        {status === "unsupported" && (
-          <p className="rounded-xl bg-neutral-100 p-3 text-sm dark:bg-neutral-800">
-            This browser can't receive notifications. Due cards will still pop up while the app is open.
-          </p>
-        )}
+            {status === "install-ios" && (
+              <ol className="list-decimal space-y-1 border-t border-line bg-brand-50/60 py-3 pr-3.5 pl-8 text-sm dark:bg-brand-500/10">
+                <li>
+                  Tap the <strong>Share</strong> button in Safari.
+                </li>
+                <li>
+                  Choose <strong>Add to Home Screen</strong>.
+                </li>
+                <li>Open Flashcards from your home screen, then tap the bell again.</li>
+              </ol>
+            )}
 
-        {status === "blocked" && (
-          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here.
-          </p>
-        )}
+            {status === "unsupported" && (
+              <p className="border-t border-line px-3.5 py-3 text-sm text-muted">
+                This browser can&apos;t receive notifications. Due cards will still pop up while the app is open.
+              </p>
+            )}
 
-        {status === "off" && (
-          <button className="btn btn-primary w-full" disabled={busy} onClick={turnOn}>
-            {busy ? "Turning on…" : "Turn on notifications"}
-          </button>
-        )}
+            {status === "blocked" && (
+              <p className="border-t border-line bg-amber-50/70 px-3.5 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here.
+              </p>
+            )}
+          </div>
+        </div>
 
-        {status === "on" && (
-          <div className="space-y-2">
-            <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-400">
-              <span className="h-2 w-2 rounded-full bg-green-500" /> On for this device
-            </p>
-            <div className="flex gap-2">
-              <button className="btn btn-secondary flex-1" disabled={busy} onClick={test}>
-                Send a test
-              </button>
-              <button className="btn btn-ghost" disabled={busy} onClick={turnOff}>
+        {message && <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-muted ring-1 ring-line">{message}</p>}
+      </div>
+
+      {(status === "off" || status === "on") && (
+        <DialogFooter>
+          {status === "off" ? (
+            <button className="btn btn-primary min-h-11 w-full" disabled={busy} onClick={turnOn}>
+              {busy ? "Turning on…" : "Turn on notifications"}
+            </button>
+          ) : (
+            <>
+              <button className="btn btn-ghost min-h-11 px-4" disabled={busy} onClick={turnOff}>
                 Turn off
               </button>
-            </div>
-          </div>
-        )}
-
-        {message && <p className="text-sm text-neutral-600 dark:text-neutral-300">{message}</p>}
-      </div>
+              <button className="btn btn-secondary ml-auto min-h-11 flex-1 px-4 sm:flex-none" disabled={busy} onClick={test}>
+                Send a test
+              </button>
+            </>
+          )}
+        </DialogFooter>
+      )}
     </dialog>
   );
 }

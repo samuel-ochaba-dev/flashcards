@@ -1,60 +1,108 @@
 import Link from "next/link";
 import { db } from "@/lib/supabase";
 import { requireUser } from "@/lib/session";
-import { logout } from "./actions";
-import DeckList from "@/components/DeckList";
-import { PlusIcon } from "@/components/icons";
+import AccountMenu from "@/components/AccountMenu";
+import DeckList, { type DeckRow } from "@/components/DeckList";
+import Logo from "@/components/Logo";
+import CardStack from "@/components/CardStack";
 import NotificationsButton from "@/components/NotificationsButton";
+import TodayPanel from "@/components/TodayPanel";
+import { PlusIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
+const LEARNED_MINUTES = 24 * 60; // a card counts as learned once it's spaced out to a day or more
+
+type Count = { count: number }[];
+
 export default async function Home() {
   const user = await requireUser();
-  const { data, error } = await db()
-    .from("decks")
-    .select("id, title, description, cards(count)")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  const decks = ((data ?? []) as unknown as { id: string; title: string; description: string | null; cards: { count: number }[] }[]).map(
-    (d) => ({ id: d.id, title: d.title, description: d.description, count: d.cards[0]?.count ?? 0 }),
-  );
+  const now = new Date().toISOString();
+  const supabase = db();
+
+  // One query: every deck with its card count, how many are due now, and how many are learned.
+  const [decksRes, nextRes] = await Promise.all([
+    supabase
+      .from("decks")
+      .select("id, title, description, cards(count), due:cards(count), learned:cards(count)")
+      .eq("user_id", user.id)
+      .lte("due.due_at", now)
+      .gte("learned.interval_minutes", LEARNED_MINUTES)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("cards")
+      .select("due_at, decks!inner(user_id)")
+      .eq("decks.user_id", user.id)
+      .gt("due_at", now)
+      .order("due_at")
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (decksRes.error) throw new Error(decksRes.error.message);
+
+  const rows = (decksRes.data ?? []) as unknown as {
+    id: string;
+    title: string;
+    description: string | null;
+    cards: Count;
+    due: Count;
+    learned: Count;
+  }[];
+  const decks: DeckRow[] = rows.map((d) => ({
+    id: d.id,
+    title: d.title,
+    description: d.description,
+    count: d.cards[0]?.count ?? 0,
+    due: d.due[0]?.count ?? 0,
+    learned: d.learned[0]?.count ?? 0,
+  }));
+  const sum = (k: "count" | "due" | "learned") => decks.reduce((n, d) => n + d[k], 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="mb-5 flex shrink-0 items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Decks</h1>
-        <div className="flex items-center gap-1">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 sm:gap-5">
+      <header className="flex shrink-0 items-center justify-between gap-3">
+        <Logo />
+        <div className="flex items-center gap-1.5">
           <NotificationsButton />
+          <AccountMenu name={user.name} />
+        </div>
+      </header>
+
+      <TodayPanel
+        name={user.name}
+        due={sum("due")}
+        learned={sum("learned")}
+        total={sum("count")}
+        nextDueAt={(nextRes.data?.due_at as string | undefined) ?? null}
+      />
+
+      <section className="flex min-h-0 flex-1 flex-col">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+          <h2 className="font-bold">
+            Your decks <span className="ml-1 font-semibold text-muted">{decks.length}</span>
+          </h2>
           {decks.length > 0 && (
-            <Link href="/new" className="btn btn-primary">
+            <Link href="/new" className="btn btn-primary min-h-10 px-4 text-sm">
               <PlusIcon /> New deck
             </Link>
           )}
         </div>
-      </header>
 
-      {decks.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center">
-          <div className="card flex w-full flex-col items-center gap-2 px-6 py-12 text-center">
-            <p className="text-lg font-semibold">No decks yet</p>
-            <p className="mb-4 text-neutral-500">Create a deck, add some cards, and start studying.</p>
-            <Link href="/new" className="btn btn-primary">
-              <PlusIcon /> Create your first deck
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <DeckList decks={decks} />
-      )}
+        {decks.length === 0 ? <EmptyState /> : <DeckList decks={decks} />}
+      </section>
+    </div>
+  );
+}
 
-      <form action={logout} className="flex shrink-0 items-center justify-center gap-2 pt-2 text-sm text-neutral-400">
-        <span>
-          Signed in as <span className="font-medium text-neutral-600 dark:text-neutral-300">{user.name}</span>
-        </span>
-        <span aria-hidden>·</span>
-        <button className="min-h-9 transition hover:text-neutral-700 dark:hover:text-neutral-200">Log out</button>
-      </form>
+function EmptyState() {
+  return (
+    <div className="card flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+      <CardStack className="mb-4 [@media(max-height:600px)]:hidden" />
+      <p className="text-lg font-bold">Create your first deck</p>
+      <p className="max-w-xs text-muted">Write cards or paste a JSON deck. Reminders bring them back right when you&apos;re about to forget.</p>
+      <Link href="/new" className="btn btn-primary mt-3">
+        <PlusIcon /> New deck
+      </Link>
     </div>
   );
 }

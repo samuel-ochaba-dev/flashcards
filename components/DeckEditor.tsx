@@ -6,14 +6,16 @@ import type { DeckInput } from "@/lib/types";
 import { usePageSize } from "@/lib/usePageSize";
 import { validateDeck } from "@/lib/format";
 import { saveDeck } from "@/app/actions";
+import { accentFor, initialOf } from "@/lib/accent";
+import { useConfirm } from "./Confirm";
 import CardDialog, { type CardFields } from "./CardDialog";
 import Errors from "./Errors";
 import Pager from "./Pager";
-import { ChevronRightIcon, PlusIcon } from "./icons";
+import { CheckIcon, ChevronRightIcon, PlusIcon } from "./icons";
 
 type EditCard = CardFields & { key: string; id?: string }; // id: existing card (keeps its reminders)
 
-const ROW = 56; // px per card row in the list
+const ROW = 60; // px per card row in the list
 
 let keyCounter = 0;
 const newKey = () => `card-${++keyCounter}`;
@@ -21,6 +23,7 @@ const newKey = () => `card-${++keyCounter}`;
 // Edits a whole deck in the browser; nothing is stored until "Save changes" / "Create deck".
 export default function DeckEditor({ deckId, initial }: { deckId: string | null; initial: DeckInput }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description ?? "");
   const [cards, setCards] = useState<EditCard[]>(() =>
@@ -70,8 +73,9 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     if (pageSize) setPage(Math.floor(j / pageSize)); // keep the moved card in view
   };
 
-  const remove = (key: string) => {
-    if (!confirm("Delete this card?")) return;
+  const remove = async (key: string) => {
+    const ok = await confirm({ title: "Delete this card?", message: "It's removed when you save the deck.", confirmLabel: "Delete card", danger: true });
+    if (!ok) return;
     setCards((cs) => cs.filter((c) => c.key !== key));
     setDialog(null);
   };
@@ -99,40 +103,52 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     });
   };
 
-  const cancel = () => {
-    if (dirty && !confirm("Discard your unsaved changes?")) return;
+  const cancel = async () => {
+    if (dirty && !(await confirm({ title: "Discard changes?", message: "Your edits to this deck haven't been saved.", confirmLabel: "Discard", cancelLabel: "Keep editing", danger: true }))) return;
     router.push(deckId ? `/deck/${deckId}` : "/");
   };
 
   const editingIndex = dialog?.key ? cards.findIndex((c) => c.key === dialog.key) : -1;
   const editing = editingIndex >= 0 ? cards[editingIndex] : undefined;
 
+  const accent = deckId ? accentFor(deckId) : null;
+  const status = dirty && deckId ? "unsaved" : deckId ? "saved" : "new";
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Grouped fields: deck name + description, one compact box */}
-      <section className="card shrink-0 divide-y divide-neutral-100 overflow-hidden dark:divide-neutral-800">
-        <input
-          className="block h-12 w-full bg-transparent px-4 text-lg font-semibold outline-none placeholder:text-neutral-400 focus:bg-indigo-50/50 dark:focus:bg-indigo-950/30"
-          aria-label="Deck name"
-          placeholder="Deck name"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <input
-          className="block h-11 w-full bg-transparent px-4 outline-none placeholder:text-neutral-400 focus:bg-indigo-50/50 dark:focus:bg-indigo-950/30"
-          aria-label="Description"
-          placeholder="Description (optional)"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
+      {/* Deck details: name + description next to the deck's tile */}
+      <section className="card flex shrink-0 items-center gap-3 py-2 pr-2 pl-3">
+        <span
+          aria-hidden
+          className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] ${accent ? "" : "bg-linear-to-br from-brand-500 to-fuchsia-600"}`}
+          style={accent ? { background: `linear-gradient(135deg, ${accent}, color-mix(in oklab, ${accent} 70%, black))` } : undefined}
+        >
+          {title.trim() ? initialOf(title) : <PlusIcon />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <input
+            className="block h-9 w-full rounded-lg bg-transparent px-2 text-lg font-bold outline-none placeholder:font-semibold placeholder:text-muted/60 focus:bg-surface-2"
+            aria-label="Deck name"
+            placeholder="Deck name"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input
+            className="block h-8 w-full rounded-lg bg-transparent px-2 text-sm text-muted outline-none placeholder:text-muted/60 focus:bg-surface-2 focus:text-ink"
+            aria-label="Description"
+            placeholder="Add a description (optional)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </div>
       </section>
 
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <h2 className="font-semibold">
-          Cards <span className="font-normal text-neutral-400">{cards.length}</span>
+        <h2 className="flex items-center gap-2 font-bold">
+          Cards <span className="chip bg-ink/6 text-muted tabular-nums">{cards.length}</span>
         </h2>
         {cards.length > 0 && (
-          <button className="btn btn-secondary min-h-10 px-3 text-sm" onClick={() => setDialog({ key: null })}>
+          <button className="btn btn-secondary min-h-10 px-3.5 text-sm" onClick={() => setDialog({ key: null })}>
             <PlusIcon /> Add card
           </button>
         )}
@@ -142,30 +158,35 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
         {cards.length === 0 ? (
           <button
-            className="flex w-full flex-1 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-neutral-200 px-6 text-neutral-500 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-neutral-800 dark:hover:border-indigo-700"
+            className="group flex w-full flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-ink/12 bg-surface/50 px-6 text-muted transition hover:border-brand-400 hover:bg-brand-50/40 dark:hover:bg-brand-500/5"
             onClick={() => setDialog({ key: null })}
           >
-            <PlusIcon className="text-xl" />
-            <span className="font-medium">Add your first card</span>
+            <span className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-brand-600 text-xl text-white shadow-[0_8px_20px_-8px_rgb(82_70_229/0.7)] transition group-hover:scale-105 dark:bg-brand-500">
+              <PlusIcon />
+            </span>
+            <span className="font-semibold text-ink">Add your first card</span>
+            <span className="text-sm">A question on the front, the answer on the back.</span>
           </button>
         ) : (
-          <ol className="card divide-y divide-neutral-100 overflow-hidden dark:divide-neutral-800">
+          <ol className="card divide-y divide-line overflow-hidden">
             {shown.map((c, n) => {
               const i = first + n;
               return (
                 <li key={c.key} style={{ height: ROW }}>
                   {/* Tap a card to edit, move or delete it */}
                   <button
-                    className="flex h-full w-full items-center gap-1 pr-3 pl-4 text-left transition outline-none hover:bg-neutral-50 focus-visible:bg-indigo-50 dark:hover:bg-neutral-800/60 dark:focus-visible:bg-indigo-950/40"
+                    className="group flex h-full w-full items-center gap-3 pr-3 pl-3.5 text-left transition outline-none hover:bg-surface-2 focus-visible:bg-brand-50 dark:focus-visible:bg-brand-950/40"
                     title="Edit card"
                     onClick={() => setDialog({ key: c.key })}
                   >
-                    <span className="w-7 shrink-0 text-sm text-neutral-400 tabular-nums">{i + 1}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{c.prompt}</span>
-                      <span className="block truncate text-sm text-neutral-500">{c.answer}</span>
+                    <span className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-surface-2 px-1 text-xs font-bold text-muted tabular-nums ring-1 ring-line">
+                      {i + 1}
                     </span>
-                    <ChevronRightIcon className="text-neutral-300 dark:text-neutral-600" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] leading-snug font-semibold">{c.prompt}</span>
+                      <span className="block truncate text-sm leading-snug text-muted">{c.answer}</span>
+                    </span>
+                    <ChevronRightIcon className="text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-muted" />
                   </button>
                 </li>
               );
@@ -177,18 +198,32 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
       <Pager page={current} pages={pages} onChange={setPage} />
       <Errors errors={errors} />
 
-      <div className="-mx-4 shrink-0 border-t border-neutral-200 px-4 pt-3 dark:border-neutral-800">
-        {dirty && deckId && (
-          <p className="mb-2 text-center text-xs font-medium text-amber-600 dark:text-amber-400">Unsaved changes</p>
-        )}
-        <div className="flex gap-3">
-          <button className="btn btn-secondary" onClick={cancel}>
-            Cancel
-          </button>
-          <button className="btn btn-primary flex-1" onClick={save} disabled={pending}>
-            {pending ? "Saving…" : deckId ? "Save changes" : "Create deck"}
-          </button>
-        </div>
+      {/* Save bar */}
+      <div className="card flex shrink-0 items-center gap-2 p-2 pl-3.5">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+          {status === "unsaved" ? (
+            <>
+              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 shadow-[0_0_0_3px_rgb(245_158_11/0.2)]" />
+              <span className="truncate text-amber-700 dark:text-amber-400">
+                Unsaved<span className="hidden sm:inline"> changes</span>
+              </span>
+            </>
+          ) : status === "saved" ? (
+            <span className="flex items-center gap-1 truncate text-muted">
+              <CheckIcon className="text-emerald-500" /> Saved
+            </span>
+          ) : (
+            <span className="truncate text-muted">
+              {cards.length} card{cards.length === 1 ? "" : "s"}
+            </span>
+          )}
+        </p>
+        <button className="btn btn-ghost min-h-11 px-3.5" onClick={cancel}>
+          Cancel
+        </button>
+        <button className="btn btn-primary min-h-11 px-5" onClick={save} disabled={pending}>
+          {pending ? "Saving…" : deckId ? "Save changes" : "Create deck"}
+        </button>
       </div>
 
       {dialog && (

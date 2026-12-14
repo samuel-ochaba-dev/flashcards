@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDownIcon, ChevronUpIcon, TrashIcon, XIcon } from "./icons";
+import { DialogFooter, DialogHeader, dialogClass } from "./Dialog";
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 
 export type CardFields = { prompt: string; answer: string };
 
@@ -56,15 +57,27 @@ export default function CardDialog({
     promptRef.current?.focus();
   };
 
+  const subtitle =
+    added > 0 ? (
+      <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+        <CheckIcon /> {added} card{added === 1 ? "" : "s"} added
+      </span>
+    ) : position ? (
+      `Card ${position.index + 1} of ${position.total}`
+    ) : (
+      "Question on the front, answer on the back"
+    );
+
+  const iconButton = "btn-icon h-11 w-11 bg-surface ring-1 ring-line";
+
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && close()} // tap outside to close
-      className="mx-auto mt-[6vh] w-[calc(100%-1.5rem)] max-w-lg rounded-3xl bg-white p-0 text-neutral-900 shadow-2xl backdrop:bg-neutral-950/40 backdrop:backdrop-blur-[2px] sm:my-auto dark:bg-neutral-900 dark:text-neutral-100"
+      className={dialogClass("max-w-lg", "mx-auto mt-[6vh] sm:my-auto")}
     >
       <form
-        className="space-y-4 p-5 sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           submit(false);
@@ -77,72 +90,61 @@ export default function CardDialog({
           }
         }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{heading}</h2>
-            {position && (
-              <p className="text-sm text-neutral-500">
-                Card {position.index + 1} of {position.total}
-              </p>
-            )}
-            {added > 0 && (
-              <p className="text-sm text-green-600 dark:text-green-400">
-                ✓ {added} card{added === 1 ? "" : "s"} added
-              </p>
-            )}
-          </div>
-          <button type="button" className="btn-icon -mr-2" aria-label="Close" onClick={close}>
-            <XIcon />
-          </button>
+        <DialogHeader icon={isNew ? <PlusIcon /> : <PencilIcon />} title={heading} subtitle={subtitle} onClose={close} />
+
+        <div className="space-y-3 px-5 pb-5">
+          <Field label="Question" tag="Front">
+            <textarea
+              ref={promptRef}
+              className="input min-h-24 resize-none"
+              placeholder="What do you want to remember?"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+            />
+          </Field>
+          <Field label="Answer" tag="Back">
+            <textarea
+              className="input min-h-24 resize-none"
+              placeholder="The answer you want to recall"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
+          </Field>
+          {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
         </div>
 
-        <label className="block">
-          <span className="label">Question</span>
-          <textarea
-            ref={promptRef}
-            className="input min-h-24 resize-none"
-            placeholder="Front of the card"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          <span className="label">Answer</span>
-          <textarea
-            className="input min-h-24 resize-none"
-            placeholder="Back of the card"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-          />
-        </label>
-
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-
-        <div className="flex items-center gap-2 pt-1">
+        <DialogFooter>
           {isNew ? (
             <>
-              <button type="button" className="btn btn-secondary flex-1" disabled={!ready} onClick={() => submit(true)}>
+              <span className="mr-auto hidden text-xs text-muted sm:inline">⌘/Ctrl + Enter: add &amp; next</span>
+              <button type="button" className="btn btn-secondary min-h-11 flex-1 px-4 sm:flex-none" disabled={!ready} onClick={() => submit(true)}>
                 Add &amp; next
               </button>
-              <button type="submit" className="btn btn-primary flex-1" disabled={!ready}>
-                {busy ? "Adding…" : "Add"}
+              <button type="submit" className="btn btn-primary min-h-11 flex-1 px-5 sm:flex-none" disabled={!ready}>
+                {busy ? "Adding…" : "Add card"}
               </button>
             </>
           ) : (
             <>
               {onDelete && (
-                <button type="button" className="btn-icon h-12 w-12 hover:text-red-600 dark:hover:text-red-400" aria-label="Delete card" title="Delete card" onClick={onDelete}>
+                <button
+                  type="button"
+                  className={`${iconButton} hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-400`}
+                  aria-label="Delete card"
+                  title="Delete card"
+                  onClick={onDelete}
+                >
                   <TrashIcon />
                 </button>
               )}
               {onMove && position && (
                 <>
-                  <button type="button" className="btn-icon h-12 w-12" aria-label="Move up" title="Move up" disabled={position.index === 0} onClick={() => onMove(-1)}>
+                  <button type="button" className={iconButton} aria-label="Move up" title="Move up" disabled={position.index === 0} onClick={() => onMove(-1)}>
                     <ChevronUpIcon />
                   </button>
                   <button
                     type="button"
-                    className="btn-icon h-12 w-12"
+                    className={iconButton}
                     aria-label="Move down"
                     title="Move down"
                     disabled={position.index === position.total - 1}
@@ -152,13 +154,25 @@ export default function CardDialog({
                   </button>
                 </>
               )}
-              <button type="submit" className="btn btn-primary ml-auto flex-1 sm:max-w-40" disabled={!ready}>
+              <button type="submit" className="btn btn-primary ml-auto min-h-11 flex-1 px-5 sm:max-w-36" disabled={!ready}>
                 Done
               </button>
             </>
           )}
-        </div>
+        </DialogFooter>
       </form>
     </dialog>
+  );
+}
+
+function Field({ label, tag, children }: { label: string; tag: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 flex items-center justify-between">
+        <span className="text-sm font-semibold">{label}</span>
+        <span className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{tag}</span>
+      </span>
+      {children}
+    </label>
   );
 }

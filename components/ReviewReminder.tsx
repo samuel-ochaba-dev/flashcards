@@ -1,19 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
 import { alertUser, unlockAudio } from "@/lib/alarm";
-import { SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
-import FitText from "./FitText";
+import { REVIEW_EVENT, SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
+import { accentFor } from "@/lib/accent";
+import { DialogHeader, dialogClass } from "./Dialog";
+import FlipCard from "./FlipCard";
 import RatingBar from "./RatingBar";
 import RemindDialog from "./RemindDialog";
-import { XIcon } from "./icons";
+import { BellIcon } from "./icons";
 
 // Mounted on every page while logged in. Pops up cards the moment they're due, with a chime (and a buzz on Android phones):
 // a timer fires at the exact next due time, the service worker pings us when a reminder push arrives,
 // plus a light check every minute and whenever the app comes back to the front.
 // Also registers the service worker and opens the popup when a notification is tapped.
 export default function ReviewReminder() {
+  const router = useRouter();
   const [queue, setQueue] = useState<DueCard[] | null>(null);
   // Reminders closed with ✕ ("card id @ due time"): not shown again this visit. A card that's been
   // rescheduled since (e.g. rated Again) has a new due time, so its next reminder still pops up.
@@ -80,12 +84,15 @@ export default function ReviewReminder() {
     document.addEventListener("visibilitychange", onVisible);
     const onScheduled = () => check({ exact: true }); // a card was just rated: re-time the popup now
     window.addEventListener(SCHEDULED_EVENT, onScheduled);
+    const onReview = () => check({ force: true, exact: true }); // "Review now" on the dashboard
+    window.addEventListener(REVIEW_EVENT, onReview);
     return () => {
       stopUnlock();
       clearInterval(interval);
       clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(SCHEDULED_EVENT, onScheduled);
+      window.removeEventListener(REVIEW_EVENT, onReview);
       navigator.serviceWorker?.removeEventListener("message", onMessage);
     };
   }, [check]);
@@ -98,6 +105,7 @@ export default function ReviewReminder() {
         skipped.forEach((key) => dismissed.current.add(key)); // closed without answering: don't pop them again this visit
         setQueue(null);
         check();
+        router.refresh(); // dashboard counts (due / learned) catch up
       }}
     />
   );
@@ -140,7 +148,7 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
     setBusy(true);
     const r = await remindCard(card.id, when.toISOString());
     setBusy(false);
-    next("error" in r ? r.error : `⏰ Reminder set ${formatUntil(r.dueAt)}`);
+    next("error" in r ? r.error : `Reminder set ${formatUntil(r.dueAt)}`);
   };
 
   // Keyboard: Space flips, 1/2/3 rate once flipped.
@@ -158,42 +166,56 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const face = "flip-face card flex h-full min-h-0 flex-col px-5 pt-4 pb-5 text-center";
-
   return (
     <dialog
       ref={ref}
       tabIndex={-1}
       onClose={() => onClose(cards.slice(i).filter((c) => !answered.current.has(c.id)).map((c) => `${c.id}@${c.dueAt}`))}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-md rounded-3xl bg-neutral-50 p-0 outline-none text-neutral-900 shadow-2xl backdrop:bg-neutral-950/50 backdrop:backdrop-blur-[2px] dark:bg-neutral-950 dark:text-neutral-100"
+      className={`${dialogClass("max-w-md")} bg-canvas outline-none`}
     >
-      <div className="flex h-[min(34rem,calc(100dvh-2rem))] flex-col gap-3 p-4">
-        <div className="flex shrink-0 items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-semibold">Time to review</h2>
-            <p className="truncate text-sm text-neutral-500">
-              {card.deckTitle} · {i + 1} of {cards.length}
-            </p>
-          </div>
-          <button className="btn-icon -mr-1" aria-label="Close" onClick={() => ref.current?.close()}>
-            <XIcon />
-          </button>
+      <div className="flex h-[min(36rem,calc(100dvh-3rem))] flex-col">
+        <div className="border-b border-line bg-surface">
+          <DialogHeader
+            icon={<BellIcon />}
+            tone="amber"
+            title="Time to review"
+            subtitle={
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: accentFor(card.deckId) }} />
+                <span className="truncate">{card.deckTitle}</span>
+                <span className="shrink-0">· {i + 1} of {cards.length}</span>
+              </span>
+            }
+            onClose={() => ref.current?.close()}
+          />
+          {cards.length > 1 && (
+            <div className="-mt-1 flex gap-1 px-5 pb-3.5" aria-hidden>
+              {cards.map((c, n) => (
+                <span key={c.id} className={`h-1 flex-1 rounded-full ${n < i ? "bg-brand-500" : n === i ? "bg-brand-300 dark:bg-brand-700" : "bg-ink/10"}`} />
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="flip min-h-0 flex-1 cursor-pointer select-none" onClick={() => setFlipped((f) => !f)} role="button">
-          <div key={card.id} className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
-            <div className={face}>
-              <span className="shrink-0 text-xs font-semibold tracking-widest text-neutral-400 uppercase">Question</span>
-              <FitText text={card.prompt} className="font-medium" />
+        <div className="relative flex min-h-0 flex-1 flex-col p-4 pb-0">
+          {note && (
+            <div className="pointer-events-none absolute inset-x-0 top-2.5 z-10 flex justify-center">
+              <span role="status" className="chip h-8 bg-ink px-3.5 text-[13px] text-canvas shadow-lg">
+                {note}
+              </span>
             </div>
-            <div className={`${face} flip-back`}>
-              <span className="shrink-0 text-xs font-semibold tracking-widest text-indigo-500 uppercase">Answer</span>
-              <FitText text={card.answer} className="font-bold" />
-            </div>
-          </div>
+          )}
+          <FlipCard
+            cardKey={card.id}
+            prompt={card.prompt}
+            answer={card.answer}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
+            accent={accentFor(card.deckId)}
+          />
         </div>
 
-        <div className="shrink-0">
+        <div className="shrink-0 p-4">
           {flipped ? (
             <RatingBar interval={card.interval} busy={busy} onRate={rate} onRemind={() => setRemind(true)} />
           ) : (
@@ -201,7 +223,6 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
               Show answer
             </button>
           )}
-          {note && <p className="mt-2 text-center text-xs text-neutral-500">{note}</p>}
         </div>
       </div>
       {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}

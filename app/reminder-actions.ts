@@ -6,9 +6,9 @@ import { getUser } from "@/lib/session";
 import { nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
 import { pushToUser } from "@/lib/push";
 
-export type DueCard = { id: string; prompt: string; answer: string; deckTitle: string; interval: number; dueAt: string };
+export type DueCard = { id: string; prompt: string; answer: string; deckId: string; deckTitle: string; interval: number; dueAt: string };
 
-type DeckJoin = { user_id: string; title: string } | { user_id: string; title: string }[];
+type DeckJoin = { id: string; user_id: string; title: string } | { id: string; user_id: string; title: string }[];
 const one = <T,>(x: T | T[]) => (Array.isArray(x) ? x[0] : x);
 
 // Cards that are due now (up to 20) and when the next one becomes due, for the in-app popup.
@@ -21,7 +21,7 @@ export async function getDue(): Promise<{ due: DueCard[]; nextDueAt: string | nu
   const [dueRes, nextRes] = await Promise.all([
     supabase
       .from("cards")
-      .select("id, prompt, answer, interval_minutes, due_at, decks!inner(user_id, title)")
+      .select("id, prompt, answer, interval_minutes, due_at, decks!inner(id, user_id, title)")
       .eq("decks.user_id", user.id)
       .lte("due_at", now)
       .order("due_at")
@@ -41,6 +41,7 @@ export async function getDue(): Promise<{ due: DueCard[]; nextDueAt: string | nu
     id: c.id,
     prompt: c.prompt,
     answer: c.answer,
+    deckId: one(c.decks).id,
     deckTitle: one(c.decks).title,
     interval: c.interval_minutes,
     dueAt: c.due_at,

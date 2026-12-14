@@ -1,8 +1,8 @@
-import BackLink from "@/components/BackLink";
 import { notFound } from "next/navigation";
 import { getDeck } from "@/lib/data";
 import { requireUser } from "@/lib/session";
 import DeckEditor from "@/components/DeckEditor";
+import PageHeader from "@/components/PageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -13,11 +13,8 @@ export default async function EditDeckPage({ params }: { params: Promise<{ id: s
   if (!data) notFound();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-3 flex shrink-0 items-center gap-1">
-        <BackLink href={`/deck/${id}`} />
-        <h1 className="text-2xl font-bold tracking-tight">Edit deck</h1>
-      </div>
+    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-4">
+      <PageHeader back={`/deck/${id}`} eyebrow="Deck settings" title="Edit deck" />
       <DeckEditor
         deckId={id}
         initial={{ title: data.deck.title, description: data.deck.description, questions: data.cards }}

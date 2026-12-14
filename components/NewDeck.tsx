@@ -4,20 +4,18 @@ import { useState, useTransition } from "react";
 import { EXAMPLE_JSON, parseDeckJson } from "@/lib/format";
 import { saveDeck } from "@/app/actions";
 import DeckEditor from "./DeckEditor";
-import BackLink from "./BackLink";
 import Errors from "./Errors";
+import { CodeBox } from "./ExportDialog";
+import PageHeader from "./PageHeader";
 import Segmented from "./Segmented";
 
 export default function NewDeck() {
   const [tab, setTab] = useState<"manual" | "json">("manual");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-1">
-        <BackLink />
-        <h1 className="text-2xl font-bold tracking-tight">New deck</h1>
-      </div>
-      <div className="mt-3 mb-4 shrink-0">
+    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-4">
+      <PageHeader back="/" eyebrow="Create" title="New deck" />
+      <div className="shrink-0">
         <Segmented
           value={tab}
           onChange={setTab}
@@ -51,32 +49,42 @@ function ImportJson() {
     });
   };
 
+  const barButton = "h-7 cursor-pointer rounded-md px-2 text-xs font-semibold text-white/60 transition hover:bg-white/10 hover:text-white";
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="shrink-0 text-sm text-neutral-500 dark:text-neutral-400">
-        Replace the example with your deck: a title, an optional description, and questions with a prompt and an answer.
-      </p>
-      <textarea
-        className="input min-h-0 flex-1 resize-none font-mono sm:text-sm"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-      />
+      <CodeBox
+        label="deck.json"
+        actions={
+          <>
+            <button className={barButton} onClick={() => (setText(EXAMPLE_JSON), setErrors([]))}>
+              Example
+            </button>
+            <button className={barButton} onClick={() => (setText(""), setErrors([]))}>
+              Clear
+            </button>
+          </>
+        }
+      >
+        <textarea
+          aria-label="Deck JSON"
+          className="code-area"
+          value={text}
+          placeholder='{ "title": "…", "questions": [{ "prompt": "…", "answer": "…" }] }'
+          onChange={(e) => setText(e.target.value)}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+        />
+      </CodeBox>
       <Errors errors={errors} />
-      <div className="flex shrink-0 gap-3">
-        <button className="btn btn-primary flex-1 sm:flex-none" onClick={submit} disabled={pending}>
+      <div className="card flex shrink-0 items-center gap-2 p-2 pl-3.5">
+        <p className="min-w-0 flex-1 text-xs text-muted">
+          Needs a <code className="font-semibold text-ink">title</code> and <code className="font-semibold text-ink">questions</code>
+          <span className="hidden sm:inline">, each with a prompt and an answer</span>.
+        </p>
+        <button className="btn btn-primary min-h-11 shrink-0 px-5" onClick={submit} disabled={pending}>
           {pending ? "Importing…" : "Import deck"}
-        </button>
-        <button
-          className="btn btn-secondary"
-          onClick={() => {
-            setText("");
-            setErrors([]);
-          }}
-        >
-          Clear
         </button>
       </div>
     </div>

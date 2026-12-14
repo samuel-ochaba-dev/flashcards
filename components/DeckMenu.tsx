@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { deleteDeck, exportDeck } from "@/app/actions";
+import { useConfirm } from "./Confirm";
 import ExportDialog from "./ExportDialog";
-import { CopyIcon, MoreIcon, PencilIcon, TrashIcon } from "./icons";
+import { CodeIcon, MoreIcon, PencilIcon, TrashIcon } from "./icons";
 
 // "⋯" menu on a deck: Edit / Export / Delete.
 export default function DeckMenu({ id, title }: { id: string; title: string }) {
@@ -14,10 +15,11 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
   const [json, setJson] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const confirm = useConfirm();
 
   const toggle = () => {
     const rect = buttonRef.current?.getBoundingClientRect();
-    setUp(!!rect && rect.bottom + 180 > window.innerHeight);
+    setUp(!!rect && rect.bottom + 200 > window.innerHeight);
     setOpen((o) => !o);
   };
 
@@ -28,7 +30,7 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (pending) return <span className="flex h-11 items-center px-2 text-sm text-neutral-400">Deleting…</span>;
+  if (pending) return <span className="flex h-11 items-center px-2 text-sm text-muted">Deleting…</span>;
 
   return (
     <div className="relative">
@@ -47,10 +49,10 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div
             role="menu"
-            className={`absolute right-0 z-20 w-48 ${up ? "bottom-full mb-1" : "top-full mt-1"} overflow-hidden rounded-2xl bg-white py-1.5 shadow-xl ring-1 ring-black/5 dark:bg-neutral-800 dark:ring-white/10`}
+            className={`menu absolute right-0 z-20 w-52 ${up ? "bottom-full mb-1" : "top-full mt-1"}`}
           >
             <Link role="menuitem" href={`/deck/${id}/edit`} className="menu-item">
-              <PencilIcon className="text-neutral-400" /> Edit deck
+              <PencilIcon className="text-muted" /> Edit deck
             </Link>
             <button
               role="menuitem"
@@ -62,19 +64,24 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
                 setExporting(false);
                 setOpen(false);
                 if (text) setJson(text);
-                else alert("Couldn't export this deck. Try again.");
+                else confirm({ title: "Couldn't export this deck", message: "Check your connection and try again.", confirmLabel: "OK", cancelLabel: null });
               }}
             >
-              <CopyIcon className="text-neutral-400" /> {exporting ? "Exporting…" : "Export JSON"}
+              <CodeIcon className="text-muted" /> {exporting ? "Exporting…" : "Export JSON"}
             </button>
+            <div className="mx-3 my-1.5 h-px bg-line" />
             <button
               role="menuitem"
-              className="menu-item text-red-600 dark:text-red-400"
-              onClick={() => {
+              className="menu-item text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+              onClick={async () => {
                 setOpen(false);
-                if (confirm(`Delete "${title}" and all its cards? This can't be undone.`)) {
-                  start(() => deleteDeck(id));
-                }
+                const ok = await confirm({
+                  title: `Delete “${title}”?`,
+                  message: "The deck and all its cards will be gone for good. This can't be undone.",
+                  confirmLabel: "Delete deck",
+                  danger: true,
+                });
+                if (ok) start(() => deleteDeck(id));
               }}
             >
               <TrashIcon /> Delete deck
