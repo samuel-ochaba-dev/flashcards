@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/supabase";
+import { requireUser } from "@/lib/session";
 import { logout } from "./actions";
 import DeckList from "@/components/DeckList";
 import { PlusIcon } from "@/components/icons";
@@ -7,9 +8,11 @@ import { PlusIcon } from "@/components/icons";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
+  const user = await requireUser();
   const { data, error } = await db()
     .from("decks")
     .select("id, title, description, cards(count)")
+    .eq("user_id", user.id)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   const decks = ((data ?? []) as unknown as { id: string; title: string; description: string | null; cards: { count: number }[] }[]).map(
@@ -39,10 +42,12 @@ export default async function Home() {
         <DeckList decks={decks} />
       )}
 
-      <form action={logout} className="shrink-0 pt-2 text-center">
-        <button className="min-h-9 text-sm text-neutral-400 transition hover:text-neutral-700 dark:hover:text-neutral-200">
-          Log out
-        </button>
+      <form action={logout} className="flex shrink-0 items-center justify-center gap-2 pt-2 text-sm text-neutral-400">
+        <span>
+          Signed in as <span className="font-medium text-neutral-600 dark:text-neutral-300">{user.name}</span>
+        </span>
+        <span aria-hidden>·</span>
+        <button className="min-h-9 transition hover:text-neutral-700 dark:hover:text-neutral-200">Log out</button>
       </form>
     </div>
   );

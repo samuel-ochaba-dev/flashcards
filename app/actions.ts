@@ -4,15 +4,51 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/supabase";
-import { AUTH_COOKIE, authToken } from "@/lib/auth";
+import { SESSION_COOKIE, createSessionToken } from "@/lib/auth";
+import { hashPassword, verifyPassword } from "@/lib/password";
+import { requireUser } from "@/lib/session";
+import { ownsDeck } from "@/lib/data";
 import { validateDeck } from "@/lib/format";
 
-export async function login(_prev: string | null, form: FormData): Promise<string | null> {
-  const password = process.env.APP_PASSWORD;
-  if (!password) return "APP_PASSWORD isn't set on the server.";
-  if (form.get("password") !== password) return "Wrong password.";
+// Log in or create an account (form field "mode" = "login" | "signup").
+export async function authenticate(_prev: string | null, form: FormData): Promise<string | null> {
+  const signup = form.get("mode") === "signup";
+  const nickname = String(form.get("nickname") ?? "").trim().toLowerCase();
+  const password = String(form.get("password") ?? "");
 
-  (await cookies()).set(AUTH_COOKIE, await authToken(), {
+  if (!/^[a-z0-9_.-]{3,30}$/.test(nickname)) {
+    return "Nicknames are 3–30 characters: letters, numbers, dots, dashes or underscores.";
+  }
+  if (signup && password.length < 6) return "Use at least 6 characters for your password.";
+
+  const supabase = db();
+  let user: { id: string; nickname: string };
+
+  if (signup) {
+    const { count } = await supabase.from("users").select("id", { count: "exact", head: true });
+    const { data, error } = await supabase
+      .from("users")
+      .insert({ nickname, password_hash: await hashPassword(password) })
+      .select("id, nickname")
+      .single();
+    if (error) {
+      return error.code === "23505" ? "That nickname is taken. Try another one." : `Couldn't create the account: ${error.message}`;
+    }
+    user = data;
+    // The very first account gets any decks made before accounts existed.
+    if (count === 0) await supabase.from("decks").update({ user_id: user.id }).is("user_id", null);
+  } else {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id, nickname, password_hash")
+      .eq("nickname", nickname)
+      .maybeSingle();
+    if (error) return `Couldn't log in: ${error.message}`;
+    if (!data || !(await verifyPassword(password, data.password_hash))) return "Wrong nickname or password.";
+    user = data;
+  }
+
+  (await cookies()).set(SESSION_COOKIE, await createSessionToken({ id: user.id, name: user.nickname }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -23,21 +59,27 @@ export async function login(_prev: string | null, form: FormData): Promise<strin
 }
 
 export async function logout() {
-  (await cookies()).delete(AUTH_COOKIE);
+  (await cookies()).delete(SESSION_COOKIE);
   redirect("/login");
 }
 
 // Create (id = null) or update a deck. Replaces all of the deck's cards with the ones given.
 export async function saveDeck(id: string | null, input: unknown): Promise<{ errors: string[] }> {
+  const user = await requireUser();
   const { deck, errors } = validateDeck(input);
   if (!deck) return { errors };
+  if (id && !(await ownsDeck(id, user.id))) return { errors: ["That deck doesn't exist anymore."] };
 
   let deckId = id;
   const supabase = db();
   const row = { title: deck.title, description: deck.description };
   try {
     if (!deckId) {
-      const { data, error } = await supabase.from("decks").insert(row).select("id").single();
+      const { data, error } = await supabase
+        .from("decks")
+        .insert({ ...row, user_id: user.id })
+        .select("id")
+        .single();
       if (error) throw error;
       deckId = data.id as string;
     }
@@ -60,7 +102,7 @@ export async function saveDeck(id: string | null, input: unknown): Promise<{ err
       const keep = inserted.map((c) => c.id).join(",");
       const { error: delError } = await supabase.from("cards").delete().eq("deck_id", id).not("id", "in", `(${keep})`);
       if (delError) throw delError;
-      const { error: updError } = await supabase.from("decks").update(row).eq("id", id);
+      const { error: updError } = await supabase.from("decks").update(row).eq("id", id).eq("user_id", user.id);
       if (updError) throw updError;
     }
   } catch (e) {
@@ -76,6 +118,8 @@ export async function addCard(deckId: string, input: { prompt: string; answer: s
   const prompt = typeof input?.prompt === "string" ? input.prompt.trim() : "";
   const answer = typeof input?.answer === "string" ? input.answer.trim() : "";
   if (!prompt || !answer) return "Fill in both the question and the answer.";
+  const user = await requireUser();
+  if (!(await ownsDeck(deckId, user.id))) return "That deck doesn't exist anymore.";
 
   const supabase = db();
   const { data: last } = await supabase
@@ -95,7 +139,8 @@ export async function addCard(deckId: string, input: { prompt: string; answer: s
 }
 
 export async function deleteDeck(id: string) {
-  const { error } = await db().from("decks").delete().eq("id", id);
+  const user = await requireUser();
+  const { error } = await db().from("decks").delete().eq("id", id).eq("user_id", user.id);
   if (error) throw new Error(error.message);
   revalidatePath("/");
 }

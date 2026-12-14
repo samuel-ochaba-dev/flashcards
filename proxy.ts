@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_COOKIE, authToken } from "@/lib/auth";
+import { SESSION_COOKIE, readSessionToken } from "@/lib/auth";
 
-// Next 16 calls middleware "proxy". Anyone without the right cookie goes to /login.
+// Next 16 calls middleware "proxy". Not logged in → /login. Logged in and on /login → home.
 export async function proxy(req: NextRequest) {
-  if (req.nextUrl.pathname === "/login") return NextResponse.next();
+  const user = await readSessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+  const onLogin = req.nextUrl.pathname === "/login";
 
-  const cookie = req.cookies.get(AUTH_COOKIE)?.value;
-  if (process.env.APP_PASSWORD && cookie === (await authToken())) return NextResponse.next();
-
+  if (onLogin) return user ? NextResponse.redirect(new URL("/", req.url)) : NextResponse.next();
+  if (user) return NextResponse.next();
   return NextResponse.redirect(new URL("/login", req.url));
 }
 
