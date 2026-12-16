@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Card, Deck } from "@/lib/types";
 import { remindCard, reviewCard } from "@/app/reminder-actions";
 import { accentFor, initialOf } from "@/lib/accent";
-import { SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
+import { formatInterval, formatUntil, nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
+import { useSaveQueue } from "@/lib/useSaveQueue";
 import AddCardButton from "./AddCardButton";
 import CardStack from "./CardStack";
 import FlipCard from "./FlipCard";
@@ -66,40 +67,55 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
   const [finished, setFinished] = useState(false);
   const [intervals, setIntervals] = useState<Record<string, number>>({}); // updated after rating
   const [tally, setTally] = useState<Tally>({ again: 0, good: 0, easy: 0 });
-  const [busy, setBusy] = useState(false);
   const [remind, setRemind] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const i = Math.min(index, cards.length - 1);
   const card = cards[i];
   const last = i === cards.length - 1;
   const interval = intervals[card.id] ?? card.interval_minutes ?? 0;
 
-  // After rating / setting a reminder: show when it comes back, then move on.
+  const errorUntil = useRef(0);
+  const flash = (text: string, ok: boolean) => {
+    if (ok && Date.now() < errorUntil.current) return; // keep a save error on screen long enough to read
+    if (!ok) errorUntil.current = Date.now() + 5000;
+    clearTimeout(noteTimer.current);
+    setNote({ text, ok });
+    noteTimer.current = setTimeout(() => setNote(null), ok ? 1800 : 5000);
+  };
+  useEffect(() => () => clearTimeout(noteTimer.current), []);
+
+  // Saves happen in the background: the next card shows at once. If a save fails, say which card.
+  const save = useSaveQueue((message) => flash(message, false));
+
+  // After rating / setting a reminder: show when it comes back, then move on straight away.
   const done = (message: string) => {
-    window.dispatchEvent(new Event(SCHEDULED_EVENT));
-    setNote({ text: message, ok: true });
-    setTimeout(() => setNote(null), 2500);
+    flash(message, true);
     if (last) setFinished(true);
     else setIndex(i + 1);
     setFlipped(false);
   };
 
-  const rate = async (rating: Rating) => {
-    setBusy(true);
-    const r = await reviewCard(card.id, rating);
-    setBusy(false);
-    if ("error" in r) return setNote({ text: r.error, ok: false });
-    setIntervals((m) => ({ ...m, [card.id]: r.interval }));
+  const rate = (rating: Rating) => {
+    const id = card.id;
+    const n = i + 1;
+    setIntervals((m) => ({ ...m, [id]: nextInterval(interval, rating) }));
     setTally((t) => ({ ...t, [rating]: t[rating] + 1 }));
-    done(`Back ${formatUntil(r.dueAt)}`);
+    save(async () => {
+      const r = await reviewCard(id, rating);
+      return "error" in r ? { error: `Card #${n} wasn't saved: ${r.error}` } : r;
+    });
+    done(`Back in ${formatInterval(nextDelayMinutes(interval, rating))}`);
   };
 
-  const remindAt = async (when: Date) => {
-    setBusy(true);
-    const r = await remindCard(card.id, when.toISOString());
-    setBusy(false);
-    if ("error" in r) return setNote({ text: r.error, ok: false });
-    done(`Reminder ${formatUntil(r.dueAt)}`);
+  const remindAt = (when: Date) => {
+    const id = card.id;
+    const n = i + 1;
+    save(async () => {
+      const r = await remindCard(id, when.toISOString());
+      return "error" in r ? { error: `Card #${n}'s reminder wasn't saved: ${r.error}` } : r;
+    });
+    done(`Reminder ${formatUntil(when.toISOString())}`);
   };
 
   const go = useCallback(
@@ -127,7 +143,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
         if (!e.repeat) setFlipped((f) => !f);
       } else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
-      else if (flipped && !busy && ["1", "2", "3"].includes(e.key)) rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
+      else if (flipped && !e.repeat && ["1", "2", "3"].includes(e.key)) rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -213,7 +229,12 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
             </button>
           </div>
         ) : flipped ? (
-          <RatingBar interval={interval} busy={busy} onRate={rate} onRemind={() => setRemind(true)} />
+          <RatingBar
+            interval={interval}
+            onRate={rate}
+            onRemindIn={(minutes) => remindAt(new Date(Date.now() + minutes * 60_000))}
+            onRemind={() => setRemind(true)}
+          />
         ) : (
           <div className="flex gap-2">
             <button

@@ -37,29 +37,26 @@ export default function FlipCard({
   );
 
   return (
-    <div
-      className="flip min-h-0 flex-1 cursor-pointer select-none"
-      onClick={onFlip}
-      role="button"
-      aria-label={flipped ? "Show question" : "Show answer"}
-    >
-      {/* key: a new card mounts fresh, so it always starts on its front without animating */}
-      <div key={cardKey} className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
-        <div className={face}>
-          {strip}
-          {top(<span className="chip bg-surface-2 tracking-wide text-muted uppercase ring-1 ring-line">Question</span>)}
-          <FitText text={prompt} className="font-semibold" />
-          {hint("Tap to reveal the answer")}
-        </div>
-        <div className={`${face} flip-back bg-linear-to-b from-brand-50/70 via-surface to-surface dark:from-brand-500/10`}>
-          {strip}
-          {top(
-            <span className="chip bg-brand-50 tracking-wide text-brand-700 uppercase ring-1 ring-brand-100 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/20">
-              Answer
-            </span>,
-          )}
-          <FitText text={answer} className="font-bold" />
-          {hint("Tap to see the question")}
+    <div className="min-h-0 flex-1 cursor-pointer select-none" onClick={onFlip} role="button" aria-label={flipped ? "Show question" : "Show answer"}>
+      {/* key: a new card mounts fresh, so it starts on its front (no flip back) and slides in */}
+      <div key={cardKey} className="flip card-enter h-full">
+        <div className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
+          <div className={face}>
+            {strip}
+            {top(<span className="chip bg-surface-2 tracking-wide text-muted uppercase ring-1 ring-line">Question</span>)}
+            <FitText text={prompt} className="font-semibold" />
+            {hint("Tap to reveal the answer")}
+          </div>
+          <div className={`${face} flip-back bg-linear-to-b from-brand-50/70 via-surface to-surface dark:from-brand-500/10`}>
+            {strip}
+            {top(
+              <span className="chip bg-brand-50 tracking-wide text-brand-700 uppercase ring-1 ring-brand-100 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/20">
+                Answer
+              </span>,
+            )}
+            <FitText text={answer} className="font-bold" />
+            {hint("Tap to see the question")}
+          </div>
         </div>
       </div>
     </div>

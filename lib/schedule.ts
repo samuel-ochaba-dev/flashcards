@@ -37,3 +37,6 @@ export function formatInterval(minutes: number): string {
 export function formatUntil(iso: string): string {
   return `in ${formatInterval((new Date(iso).getTime() - Date.now()) / 60000)}`;
 }
+
+// One-tap "remind me in…" choices shown under the rating buttons (minutes).
+export const QUICK_REMINDERS = [30, 60, 4 * 60, 12 * 60] as const;

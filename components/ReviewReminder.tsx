@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
 import { alertUser, unlockAudio } from "@/lib/alarm";
-import { REVIEW_EVENT, SCHEDULED_EVENT, formatUntil, type Rating } from "@/lib/schedule";
+import { REVIEW_EVENT, SCHEDULED_EVENT, formatInterval, formatUntil, nextDelayMinutes, type Rating } from "@/lib/schedule";
+import { useSaveQueue } from "@/lib/useSaveQueue";
 import { accentFor } from "@/lib/accent";
 import { DialogHeader, dialogClass } from "./Dialog";
 import FlipCard from "./FlipCard";
@@ -82,7 +83,13 @@ export default function ReviewReminder() {
     const interval = setInterval(() => check(), 60_000);
     const onVisible = () => check();
     document.addEventListener("visibilitychange", onVisible);
-    const onScheduled = () => check({ exact: true }); // a card was just rated: re-time the popup now
+    // Cards were just rated: re-time the popup. Waits a moment so a run of quick ratings costs one check,
+    // and the check doesn't hold up the next save (the browser sends server actions one at a time).
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const onScheduled = () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => check({ exact: true }), 1500);
+    };
     window.addEventListener(SCHEDULED_EVENT, onScheduled);
     const onReview = () => check({ force: true, exact: true }); // "Review now" on the dashboard
     window.addEventListener(REVIEW_EVENT, onReview);
@@ -90,6 +97,7 @@ export default function ReviewReminder() {
       stopUnlock();
       clearInterval(interval);
       clearTimeout(timer.current);
+      clearTimeout(settle);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(SCHEDULED_EVENT, onScheduled);
       window.removeEventListener(REVIEW_EVENT, onReview);
@@ -115,17 +123,18 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
   const ref = useRef<HTMLDialogElement>(null);
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [remind, setRemind] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const answered = useRef(new Set<string>()); // rated or rescheduled: these may pop up again when next due
   const card = cards[i];
+  const save = useSaveQueue((message) => setNote(message));
 
   useEffect(() => {
     ref.current?.showModal();
     ref.current?.focus(); // no focus ring on the close button; Space still flips
   }, []);
 
+  // Moves on at once; the save runs in the background.
   const next = (message: string) => {
     answered.current.add(card.id);
     setNote(message);
@@ -137,28 +146,26 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
     }
   };
 
-  const rate = async (rating: Rating) => {
-    setBusy(true);
-    const r = await reviewCard(card.id, rating);
-    setBusy(false);
-    next("error" in r ? r.error : `✓ Back ${formatUntil(r.dueAt)}`);
+  const rate = (rating: Rating) => {
+    const id = card.id;
+    save(() => reviewCard(id, rating));
+    next(`✓ Back in ${formatInterval(nextDelayMinutes(card.interval, rating))}`);
   };
 
-  const remindAt = async (when: Date) => {
-    setBusy(true);
-    const r = await remindCard(card.id, when.toISOString());
-    setBusy(false);
-    next("error" in r ? r.error : `Reminder set ${formatUntil(r.dueAt)}`);
+  const remindAt = (when: Date) => {
+    const id = card.id;
+    save(() => remindCard(id, when.toISOString()));
+    next(`Reminder set ${formatUntil(when.toISOString())}`);
   };
 
   // Keyboard: Space flips, 1/2/3 rate once flipped.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (remind || busy || (e.target as HTMLElement).closest("input, textarea")) return;
+      if (remind || (e.target as HTMLElement).closest("input, textarea")) return;
       if (e.key === " ") {
         e.preventDefault();
-        setFlipped((f) => !f);
-      } else if (flipped && ["1", "2", "3"].includes(e.key)) {
+        if (!e.repeat) setFlipped((f) => !f);
+      } else if (flipped && !e.repeat && ["1", "2", "3"].includes(e.key)) {
         rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
       }
     };
@@ -217,7 +224,12 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
 
         <div className="shrink-0 p-4">
           {flipped ? (
-            <RatingBar interval={card.interval} busy={busy} onRate={rate} onRemind={() => setRemind(true)} />
+            <RatingBar
+              interval={card.interval}
+              onRate={rate}
+              onRemindIn={(minutes) => remindAt(new Date(Date.now() + minutes * 60_000))}
+              onRemind={() => setRemind(true)}
+            />
           ) : (
             <button className="btn btn-primary min-h-13 w-full" onClick={() => setFlipped(true)}>
               Show answer

@@ -35,8 +35,10 @@ export default function RemindDialog({ onPick, onClose }: { onPick: (when: Date)
 
   const presets: [string, () => Date][] = [
     ["In 10 minutes", () => new Date(Date.now() + 10 * 60_000)],
+    ["In 30 minutes", () => new Date(Date.now() + 30 * 60_000)],
     ["In 1 hour", () => new Date(Date.now() + 60 * 60_000)],
-    ["In 3 hours", () => new Date(Date.now() + 3 * 60 * 60_000)],
+    ["In 4 hours", () => new Date(Date.now() + 4 * 60 * 60_000)],
+    ["In 12 hours", () => new Date(Date.now() + 12 * 60 * 60_000)],
     ["Tonight", () => (new Date().getHours() < 20 ? at(20) : at(20, 0, 1))],
     ["Tomorrow morning", () => at(8, 0, 1)],
     ["In 1 week", () => new Date(Date.now() + 7 * 24 * 60 * 60_000)],
@@ -56,7 +58,7 @@ export default function RemindDialog({ onPick, onClose }: { onPick: (when: Date)
       className={dialogClass()}
     >
       <DialogHeader icon={<ClockIcon />} title="Remind me" subtitle="Bring this card back at…" onClose={() => ref.current?.close()} />
-      <div className="grid grid-cols-2 gap-2 px-5 pb-5">
+      <div className="grid max-h-[55dvh] grid-cols-2 gap-2 overflow-y-auto px-5 pb-5">
         {presets.map(([label, when]) => (
           <button
             key={label}

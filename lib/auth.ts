@@ -17,16 +17,22 @@ function fromB64url(s: string): string {
   return atob(s.replace(/-/g, "+").replace(/_/g, "/"));
 }
 
-async function sign(data: string): Promise<string> {
+// The HMAC key is imported once per process (every request checks the cookie, often several times).
+let keyPromise: Promise<CryptoKey> | undefined;
+function signingKey(): Promise<CryptoKey> {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set.");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(`flashcards-session:${secret}`),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
+  keyPromise ??= crypto.subtle
+    .importKey("raw", enc.encode(`flashcards-session:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+    .catch((e) => {
+      keyPromise = undefined; // don't cache a failure
+      throw e;
+    });
+  return keyPromise;
+}
+
+async function sign(data: string): Promise<string> {
+  const key = await signingKey();
   return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data))));
 }
 
