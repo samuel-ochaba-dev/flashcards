@@ -14,7 +14,7 @@ export default function NewDeck() {
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-4">
-      <PageHeader back="/cards" eyebrow="Create" title="New deck" />
+      <PageHeader back="/" eyebrow="Create" title="New deck" />
       <div className="shrink-0">
         <Segmented
           value={tab}

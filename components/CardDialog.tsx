@@ -5,9 +5,12 @@ import { DialogFooter, DialogHeader, dialogClass } from "./Dialog";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 
 export type CardFields = { prompt: string; answer: string };
+// A card that couldn't be saved: the message to show, and its text to put back in the form.
+export type FailedCard = { fields: CardFields; message: string };
 
 // Popup form for one card. Mount it only while open, so it starts fresh every time.
-// onSubmit may be async and may return an error message to show.
+// onSubmit never waits: the form clears at once (saving, if any, is the caller's job, in the background).
+// If a save fails later, the caller passes `failed`; its text goes back into the form if the form is empty.
 export default function CardDialog({
   heading,
   initial = { prompt: "", answer: "" },
@@ -17,6 +20,7 @@ export default function CardDialog({
   onDelete,
   onSubmit,
   onClose,
+  failed = null,
 }: {
   heading: string;
   initial?: CardFields;
@@ -24,17 +28,26 @@ export default function CardDialog({
   position?: { index: number; total: number }; // editing: where the card is in the deck
   onMove?: (dir: -1 | 1) => void;
   onDelete?: () => void;
-  onSubmit: (fields: CardFields) => void | string | null | Promise<string | null>;
+  onSubmit: (fields: CardFields) => void;
   onClose: () => void;
+  failed?: FailedCard | null;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState(initial.prompt);
   const [answer, setAnswer] = useState(initial.answer);
   const [added, setAdded] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const ready = prompt.trim() !== "" && answer.trim() !== "" && !busy;
+  const ready = prompt.trim() !== "" && answer.trim() !== "";
+
+  // A new failure while open: put that card back, unless something is already being typed.
+  const [seenFailure, setSeenFailure] = useState(failed);
+  if (failed !== seenFailure) {
+    setSeenFailure(failed);
+    if (failed && !prompt.trim() && !answer.trim()) {
+      setPrompt(failed.fields.prompt);
+      setAnswer(failed.fields.answer);
+    }
+  }
 
   useEffect(() => {
     ref.current?.showModal();
@@ -43,13 +56,9 @@ export default function CardDialog({
 
   const close = () => ref.current?.close();
 
-  const submit = async (keepOpen: boolean) => {
+  const submit = (keepOpen: boolean) => {
     if (!ready) return;
-    setBusy(true);
-    setError(null);
-    const err = await onSubmit({ prompt: prompt.trim(), answer: answer.trim() });
-    setBusy(false);
-    if (err) return setError(err);
+    onSubmit({ prompt: prompt.trim(), answer: answer.trim() });
     if (!keepOpen) return close();
     setPrompt("");
     setAnswer("");
@@ -110,7 +119,11 @@ export default function CardDialog({
               onChange={(e) => setAnswer(e.target.value)}
             />
           </Field>
-          {error && <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
+          {failed && (
+            <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+              {failed.message}
+            </p>
+          )}
         </div>
 
         <DialogFooter>
@@ -121,7 +134,7 @@ export default function CardDialog({
                 Add &amp; next
               </button>
               <button type="submit" className="btn btn-primary min-h-11 flex-1 px-5 sm:flex-none" disabled={!ready}>
-                {busy ? "Adding…" : "Add card"}
+                Add card
               </button>
             </>
           ) : (

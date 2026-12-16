@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Photos (resized in the browser) and small PDFs are sent to server actions; Vercel caps requests at ~4.5 MB.
+  // Big decks (create / edit / JSON import) are sent to a server action in one go.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // The deck list used to live at /cards.
+  async redirects() {
+    return [{ source: "/cards", destination: "/", permanent: true }];
+  },
 };
 
 export default nextConfig;

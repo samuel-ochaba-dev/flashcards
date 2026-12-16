@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { db } from "@/lib/supabase";
 import { getUser } from "@/lib/session";
-import { nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
+import { RATINGS, nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
 import { pushToUser } from "@/lib/push";
 
 export type DueCard = { id: string; prompt: string; answer: string; deckId: string; deckTitle: string; interval: number; dueAt: string };
@@ -62,9 +62,9 @@ async function ownedCard(cardId: string): Promise<{ interval: number } | null> {
   return data ? { interval: data.interval_minutes as number } : null;
 }
 
-// "Again / Good / Easy": schedule the next reminder automatically.
+// "Again / Good / Easy" (or Again after 30m … 12h): schedule the next reminder automatically.
 export async function reviewCard(cardId: string, rating: Rating): Promise<{ dueAt: string; interval: number } | { error: string }> {
-  if (!["again", "good", "easy"].includes(rating)) return { error: "Unknown rating." };
+  if (!RATINGS.includes(rating)) return { error: "Unknown rating." };
   const card = await ownedCard(cardId);
   if (!card) return { error: "That card doesn't exist anymore." };
 
@@ -75,17 +75,6 @@ export async function reviewCard(cardId: string, rating: Rating): Promise<{ dueA
     .update({ interval_minutes: interval, due_at: dueAt, notified_at: null })
     .eq("id", cardId);
   return error ? { error: error.message } : { dueAt, interval };
-}
-
-// "Remind me…": an exact time picked by the user.
-export async function remindCard(cardId: string, whenIso: string): Promise<{ dueAt: string } | { error: string }> {
-  const when = new Date(whenIso);
-  if (Number.isNaN(when.getTime())) return { error: "That time isn't valid." };
-  if (!(await ownedCard(cardId))) return { error: "That card doesn't exist anymore." };
-
-  const dueAt = when.toISOString();
-  const { error } = await db().from("cards").update({ due_at: dueAt, notified_at: null }).eq("id", cardId);
-  return error ? { error: error.message } : { dueAt };
 }
 
 type BrowserSubscription = { endpoint: string; keys: { p256dh: string; auth: string } };

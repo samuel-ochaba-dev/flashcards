@@ -2,7 +2,7 @@ import { XIcon } from "./icons";
 
 // Shared look for every popup: panel + header (icon tile, title, subtitle, close) + tinted footer bar.
 export const dialogClass = (width = "max-w-sm", place = "m-auto") =>
-  `${place} w-[calc(100%-1.5rem)] ${width} overflow-hidden rounded-3xl sheet p-0 ring-1 ring-line backdrop:bg-[#0b0c1a]/50 backdrop:backdrop-blur-[3px]`;
+  `${place} w-[calc(100%-1.5rem)] ${width} overflow-hidden rounded-3xl sheet p-0 ring-1 ring-line backdrop:bg-[#0b0c1a]/50`;
 
 export type Tone = "brand" | "amber" | "rose" | "emerald" | "slate";
 

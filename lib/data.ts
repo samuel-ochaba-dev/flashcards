@@ -16,9 +16,3 @@ export async function getDeck(id: string, userId: string): Promise<{ deck: Deck;
   const { cards, ...deck } = data as Deck & { cards: Card[] | null };
   return { deck, cards: cards ?? [] };
 }
-
-// True if the deck exists and belongs to userId.
-export async function ownsDeck(id: string, userId: string): Promise<boolean> {
-  const { data } = await db().from("decks").select("id").eq("id", id).eq("user_id", userId).maybeSingle();
-  return !!data;
-}

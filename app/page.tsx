@@ -1,53 +1,66 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { requireUser } from "@/lib/session";
-import { getProfile, mySubjects, topicStats, topicStatus } from "@/lib/study";
-import { activeSession } from "@/lib/tutor";
-import { trackById } from "@/lib/syllabus";
 import AccountMenu from "@/components/AccountMenu";
-import AppNav from "@/components/AppNav";
+import DeckList, { type DeckRow } from "@/components/DeckList";
+import CardStack from "@/components/CardStack";
 import Logo from "@/components/Logo";
 import NotificationsButton from "@/components/NotificationsButton";
-import ReviewNowButton from "@/components/ReviewNowButton";
-import { BookIcon, CameraIcon, ChevronRightIcon, FileIcon, HelpIcon, SparkIcon, TimerIcon } from "@/components/icons";
+import TodayPanel from "@/components/TodayPanel";
+import { PlusIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
+const LEARNED_MINUTES = 24 * 60; // a card counts as learned once it's spaced out to a day or more
+
+type Count = { count: number }[];
+
+// Home: what's due today and your decks.
 export default async function Home() {
   const user = await requireUser();
-  const profile = await getProfile(user.id);
-  if (!profile.track) redirect("/welcome");
-
   const now = new Date().toISOString();
-  const [dueRes, session, subjects] = await Promise.all([
-    db().from("cards").select("id, decks!inner(user_id)", { count: "exact", head: true }).eq("decks.user_id", user.id).lte("due_at", now),
-    activeSession(user.id),
-    mySubjects(profile),
+  const supabase = db();
+
+  // One query: every deck with its card count, how many are due now, and how many are learned.
+  const [decksRes, nextRes] = await Promise.all([
+    supabase
+      .from("decks")
+      .select("id, title, description, cards(count), due:cards(count), learned:cards(count)")
+      .eq("user_id", user.id)
+      .lte("due.due_at", now)
+      .gte("learned.interval_minutes", LEARNED_MINUTES)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("cards")
+      .select("due_at, decks!inner(user_id)")
+      .eq("decks.user_id", user.id)
+      .gt("due_at", now)
+      .order("due_at")
+      .limit(1)
+      .maybeSingle(),
   ]);
-  const due = dueRes.count ?? 0;
+  if (decksRes.error) throw new Error(decksRes.error.message);
 
-  // Up next: the first weak topic, else the first untouched one, across your subjects.
-  const stats = await Promise.all(subjects.slice(0, 5).map((s) => topicStats(user.id, s.id)));
-  let next: { subject: string; subjectName: string; topic: string; name: string; why: string } | null = null;
-  for (const want of ["weak", "new"] as const) {
-    for (const [i, s] of subjects.slice(0, 5).entries()) {
-      const t = s.topics.find((x) => topicStatus(stats[i][x.id]) === want);
-      if (t) {
-        next = { subject: s.id, subjectName: s.name, topic: t.id, name: t.name, why: want === "weak" ? "You've been missing questions here" : "Not started yet" };
-        break;
-      }
-    }
-    if (next) break;
-  }
-
-  const track = trackById(profile.track);
-  const days = profile.exam_date ? Math.ceil((new Date(profile.exam_date).getTime() - Date.now()) / 864e5) : null;
-  const countdown = days !== null && days >= 0 ? `${track?.name} · ${days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"} to go`}` : track?.name;
-  const writes = profile.track === "waec" || profile.track === "neco" || profile.track === "uni";
+  const rows = (decksRes.data ?? []) as unknown as {
+    id: string;
+    title: string;
+    description: string | null;
+    cards: Count;
+    due: Count;
+    learned: Count;
+  }[];
+  const decks: DeckRow[] = rows.map((d) => ({
+    id: d.id,
+    title: d.title,
+    description: d.description,
+    count: d.cards[0]?.count ?? 0,
+    due: d.due[0]?.count ?? 0,
+    learned: d.learned[0]?.count ?? 0,
+  }));
+  const sum = (k: "count" | "due" | "learned") => decks.reduce((n, d) => n + d[k], 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 sm:gap-5">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <Logo />
         <div className="flex items-center gap-1.5">
@@ -56,76 +69,41 @@ export default async function Home() {
         </div>
       </header>
 
-      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden sm:mt-5 sm:gap-4">
-        {/* Hero: the one main action */}
-        <section className="relative shrink-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-600 via-brand-600 to-fuchsia-600 p-5 text-white shadow-[0_12px_32px_-12px_rgb(82_70_229/0.55)] sm:p-6">
-          <div aria-hidden className="pointer-events-none absolute -top-20 -right-12 h-56 w-56 rounded-full bg-white/15 blur-3xl" />
-          <p className="relative text-xs font-bold tracking-[0.08em] text-white/75 uppercase">{countdown}</p>
-          <h2 className="relative mt-1 text-xl leading-tight font-bold sm:text-2xl">What are you studying today?</h2>
-          <p className="relative mt-1 hidden text-sm text-white/80 sm:block">
-            Snap a page, your notes or a question you got wrong. The tutor checks you really understand it and fixes what&apos;s missing underneath.
-          </p>
-          <div className="relative mt-4 flex flex-wrap gap-2">
-            <Link href="/bring" className="btn min-h-11 bg-white px-4 text-brand-700 shadow-sm hover:bg-white/90">
-              <CameraIcon /> Bring something to study
+      <TodayPanel
+        name={user.name}
+        due={sum("due")}
+        learned={sum("learned")}
+        total={sum("count")}
+        nextDueAt={(nextRes.data?.due_at as string | undefined) ?? null}
+      />
+
+      <section className="flex min-h-0 flex-1 flex-col">
+        <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
+          <h2 className="font-bold">
+            Your decks <span className="ml-1 font-semibold text-muted">{decks.length}</span>
+          </h2>
+          {decks.length > 0 && (
+            <Link href="/new" className="btn btn-primary min-h-10 px-4 text-sm">
+              <PlusIcon /> New deck
             </Link>
-            {due > 0 && <ReviewNowButton count={due} />}
-          </div>
-        </section>
-
-        {session && (
-          <Link href={`/session/${session.id}`} className="card card-hover flex shrink-0 items-center gap-3 p-3.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-lg text-amber-600 ring-1 ring-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/25">
-              <SparkIcon />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-muted">Continue studying</span>
-              <span className="block truncate font-semibold">{session.title}</span>
-            </span>
-            <ChevronRightIcon className="text-muted" />
-          </Link>
-        )}
-
-        {next && (
-          <Link href={`/learn/${next.subject}?topic=${next.topic}`} className="card card-hover flex shrink-0 items-center gap-3 p-3.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg text-brand-600 ring-1 ring-brand-100 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/25">
-              <BookIcon />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold text-muted">
-                Up next · {next.subjectName} · {next.why}
-              </span>
-              <span className="block truncate font-semibold">{next.name}</span>
-            </span>
-            <ChevronRightIcon className="text-muted" />
-          </Link>
-        )}
-
-        <div className="grid min-h-0 shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-4 [@media(max-height:620px)]:hidden">
-          <Quick href="/bring?mode=wrong" icon={<HelpIcon />} title="Got one wrong?" text="Find out why" />
-          <Quick href="/mock" icon={<TimerIcon />} title="Mock exam" text="Timed, like the real CBT" />
-          {writes ? (
-            <Quick href="/mark" icon={<FileIcon />} title="Mark my answer" text="Theory, like an examiner" />
-          ) : (
-            <Quick href="/bring?mode=photo" icon={<CameraIcon />} title="Snap a page" text="Textbook or notes" />
           )}
-          <Quick href="/learn" icon={<SparkIcon />} title="Your syllabus" text="See what's left" />
         </div>
-      </div>
 
-      <AppNav />
+        {decks.length === 0 ? <EmptyState /> : <DeckList decks={decks} />}
+      </section>
     </div>
   );
 }
 
-function Quick({ href, icon, title, text }: { href: string; icon: React.ReactNode; title: string; text: string }) {
+function EmptyState() {
   return (
-    <Link href={href} className="card card-hover flex items-center gap-2.5 p-3 sm:flex-col sm:items-start sm:p-4">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-lg text-muted ring-1 ring-line">{icon}</span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold">{title}</span>
-        <span className="block truncate text-xs text-muted">{text}</span>
-      </span>
-    </Link>
+    <div className="card flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+      <CardStack className="mb-4 [@media(max-height:600px)]:hidden" />
+      <p className="text-lg font-bold">Create your first deck</p>
+      <p className="max-w-xs text-muted">Write cards or paste a JSON deck. Reminders bring them back right when you&apos;re about to forget.</p>
+      <Link href="/new" className="btn btn-primary mt-3">
+        <PlusIcon /> New deck
+      </Link>
+    </div>
   );
 }

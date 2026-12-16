@@ -1,7 +1,6 @@
 "use client";
 
-import { QUICK_REMINDERS, formatInterval, nextDelayMinutes, type Rating } from "@/lib/schedule";
-import { ClockIcon } from "./icons";
+import { LATER, RATINGS, formatInterval, nextDelayMinutes, type Rating } from "@/lib/schedule";
 
 // Each rating has its own color, like status labels: red = didn't know it, brand = knew it, green = easy.
 const OPTIONS: { rating: Rating; label: string; style: string }[] = [
@@ -22,57 +21,37 @@ const OPTIONS: { rating: Rating; label: string; style: string }[] = [
   },
 ];
 
+const key = (rating: Rating) => RATINGS.indexOf(rating) + 1;
+
 // "How well did you know it?" — each button shows when the card will come back.
-// Below: one-tap "remind me in 30m / 1h / 4h / 12h", and the clock for any other time.
-export default function RatingBar({
-  interval,
-  onRate,
-  onRemindIn,
-  onRemind,
-}: {
-  interval: number;
-  onRate: (rating: Rating) => void;
-  onRemindIn: (minutes: number) => void;
-  onRemind: () => void;
-}) {
+// Below: "Again, but later" — the same, after 30m / 1h / 4h / 6h / 12h instead of 10 minutes.
+export default function RatingBar({ interval, onRate }: { interval: number; onRate: (rating: Rating) => void }) {
+  const pick = (e: React.MouseEvent<HTMLButtonElement>, rating: Rating) => {
+    e.currentTarget.blur();
+    onRate(rating);
+  };
   return (
     <div>
       <div className="flex items-stretch gap-2">
-        {OPTIONS.map((o, n) => (
-          <button
-            key={o.rating}
-            className={`btn min-h-13 flex-1 flex-col gap-0 px-2 py-1 ring-1 ${o.style}`}
-            title={`Key ${n + 1}`}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onRate(o.rating);
-            }}
-          >
+        {OPTIONS.map((o) => (
+          <button key={o.rating} className={`btn min-h-13 flex-1 flex-col gap-0 px-2 py-1 ring-1 ${o.style}`} title={`Key ${key(o.rating)}`} onClick={(e) => pick(e, o.rating)}>
             <span className="font-bold">{o.label}</span>
             <span className="text-xs font-medium opacity-70">{formatInterval(nextDelayMinutes(interval, o.rating))}</span>
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Remind me in" className="mt-2 flex items-center gap-1.5">
-        <span className="hidden shrink-0 pr-1 text-xs font-semibold text-muted sm:inline" aria-hidden>
-          Remind in
-        </span>
-        {QUICK_REMINDERS.map((minutes) => (
+      <div role="group" aria-label="Again, but later" className="mt-2 flex items-center gap-1.5">
+        {(Object.keys(LATER) as (keyof typeof LATER)[]).map((rating) => (
           <button
-            key={minutes}
-            className="btn btn-secondary min-h-10 flex-1 px-1 text-sm tabular-nums"
-            aria-label={`Remind me in ${spelled(minutes)}`}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onRemindIn(minutes);
-            }}
+            key={rating}
+            className="btn min-h-10 flex-1 bg-rose-50/60 px-1 text-sm text-rose-700 tabular-nums ring-1 ring-rose-200/70 hover:bg-rose-100 dark:bg-rose-500/8 dark:text-rose-300 dark:ring-rose-500/20 dark:hover:bg-rose-500/15"
+            title={`Key ${key(rating)}`}
+            aria-label={`Again in ${spelled(LATER[rating])}`}
+            onClick={(e) => pick(e, rating)}
           >
-            {formatInterval(minutes)}
+            {formatInterval(LATER[rating])}
           </button>
         ))}
-        <button className="btn btn-secondary min-h-10 shrink-0 px-3" aria-label="Remind me at a time I choose" title="Pick a time…" onClick={onRemind}>
-          <ClockIcon />
-        </button>
       </div>
     </div>
   );

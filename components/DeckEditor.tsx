@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { memo, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DeckInput } from "@/lib/types";
 import { usePageSize } from "@/lib/usePageSize";
@@ -46,14 +46,14 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     questions: cards.map(({ prompt, answer }) => ({ prompt, answer })),
   });
 
-  const [savedJson] = useState(() =>
-    JSON.stringify({
-      title: initial.title,
-      description: initial.description ?? "",
-      questions: initial.questions.map(({ prompt, answer }) => ({ prompt, answer })),
-    }),
+  // Unsaved changes? The card list is only compared when it changes, not on every keystroke in the name.
+  const cardsChanged = useMemo(
+    () =>
+      cards.length !== initial.questions.length ||
+      cards.some((c, i) => c.prompt !== initial.questions[i].prompt || c.answer !== initial.questions[i].answer),
+    [cards, initial.questions],
   );
-  const dirty = JSON.stringify(toInput()) !== savedJson;
+  const dirty = cardsChanged || title !== initial.title || description !== (initial.description ?? "");
 
   // Warn before closing/reloading the tab with unsaved changes.
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
 
   const cancel = async () => {
     if (dirty && !(await confirm({ title: "Discard changes?", message: "Your edits to this deck haven't been saved.", confirmLabel: "Discard", cancelLabel: "Keep editing", danger: true }))) return;
-    router.push(deckId ? `/deck/${deckId}` : "/cards");
+    router.push(deckId ? `/deck/${deckId}` : "/");
   };
 
   const editingIndex = dialog?.key ? cards.findIndex((c) => c.key === dialog.key) : -1;
@@ -169,28 +169,9 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
           </button>
         ) : (
           <ol className="card divide-y divide-line overflow-hidden">
-            {shown.map((c, n) => {
-              const i = first + n;
-              return (
-                <li key={c.key} style={{ height: ROW }}>
-                  {/* Tap a card to edit, move or delete it */}
-                  <button
-                    className="group flex h-full w-full items-center gap-3 pr-3 pl-3.5 text-left transition outline-none hover:bg-surface-2 focus-visible:bg-brand-50 dark:focus-visible:bg-brand-950/40"
-                    title="Edit card"
-                    onClick={() => setDialog({ key: c.key })}
-                  >
-                    <span className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-surface-2 px-1 text-xs font-bold text-muted tabular-nums ring-1 ring-line">
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] leading-snug font-semibold">{c.prompt}</span>
-                      <span className="block truncate text-sm leading-snug text-muted">{c.answer}</span>
-                    </span>
-                    <ChevronRightIcon className="text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-muted" />
-                  </button>
-                </li>
-              );
-            })}
+            {shown.map((c, n) => (
+              <CardRow key={c.key} card={c} number={first + n + 1} onOpen={setDialog} />
+            ))}
           </ol>
         )}
       </div>
@@ -241,3 +222,25 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
     </div>
   );
 }
+
+// One card in the list; tap it to edit, move or delete it. Memoized: typing in the deck name doesn't re-render the list.
+const CardRow = memo(function CardRow({ card: c, number, onOpen }: { card: EditCard; number: number; onOpen: (d: { key: string }) => void }) {
+  return (
+    <li style={{ height: ROW }}>
+      <button
+        className="group flex h-full w-full items-center gap-3 pr-3 pl-3.5 text-left transition outline-none hover:bg-surface-2 focus-visible:bg-brand-50 dark:focus-visible:bg-brand-950/40"
+        title="Edit card"
+        onClick={() => onOpen({ key: c.key })}
+      >
+        <span className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-surface-2 px-1 text-xs font-bold text-muted tabular-nums ring-1 ring-line">
+          {number}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] leading-snug font-semibold">{c.prompt}</span>
+          <span className="block truncate text-sm leading-snug text-muted">{c.answer}</span>
+        </span>
+        <ChevronRightIcon className="text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-muted" />
+      </button>
+    </li>
+  );
+});

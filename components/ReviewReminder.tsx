@@ -2,15 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getDue, remindCard, reviewCard, type DueCard } from "@/app/reminder-actions";
+import { getDue, reviewCard, type DueCard } from "@/app/reminder-actions";
 import { alertUser, unlockAudio } from "@/lib/alarm";
-import { REVIEW_EVENT, SCHEDULED_EVENT, formatInterval, formatUntil, nextDelayMinutes, type Rating } from "@/lib/schedule";
+import { RATINGS, REVIEW_EVENT, SCHEDULED_EVENT, formatInterval, nextDelayMinutes, type Rating } from "@/lib/schedule";
 import { useSaveQueue } from "@/lib/useSaveQueue";
 import { accentFor } from "@/lib/accent";
 import { DialogHeader, dialogClass } from "./Dialog";
 import FlipCard from "./FlipCard";
 import RatingBar from "./RatingBar";
-import RemindDialog from "./RemindDialog";
 import { BellIcon } from "./icons";
 
 // Mounted on every page while logged in. Pops up cards the moment they're due, with a chime (and a buzz on Android phones):
@@ -123,9 +122,8 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
   const ref = useRef<HTMLDialogElement>(null);
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [remind, setRemind] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const answered = useRef(new Set<string>()); // rated or rescheduled: these may pop up again when next due
+  const answered = useRef(new Set<string>()); // rated: these may pop up again when next due
   const card = cards[i];
   const save = useSaveQueue((message) => setNote(message));
 
@@ -152,21 +150,15 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
     next(`✓ Back in ${formatInterval(nextDelayMinutes(card.interval, rating))}`);
   };
 
-  const remindAt = (when: Date) => {
-    const id = card.id;
-    save(() => remindCard(id, when.toISOString()));
-    next(`Reminder set ${formatUntil(when.toISOString())}`);
-  };
-
-  // Keyboard: Space flips, 1/2/3 rate once flipped.
+  // Keyboard: Space flips, 1–8 rate once flipped.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (remind || (e.target as HTMLElement).closest("input, textarea")) return;
+      if ((e.target as HTMLElement).closest("input, textarea")) return;
       if (e.key === " ") {
         e.preventDefault();
         if (!e.repeat) setFlipped((f) => !f);
-      } else if (flipped && !e.repeat && ["1", "2", "3"].includes(e.key)) {
-        rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
+      } else if (flipped && !e.repeat && /^[1-9]$/.test(e.key) && RATINGS[Number(e.key) - 1]) {
+        rate(RATINGS[Number(e.key) - 1]);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -224,12 +216,7 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
 
         <div className="shrink-0 p-4">
           {flipped ? (
-            <RatingBar
-              interval={card.interval}
-              onRate={rate}
-              onRemindIn={(minutes) => remindAt(new Date(Date.now() + minutes * 60_000))}
-              onRemind={() => setRemind(true)}
-            />
+            <RatingBar interval={card.interval} onRate={rate} />
           ) : (
             <button className="btn btn-primary min-h-13 w-full" onClick={() => setFlipped(true)}>
               Show answer
@@ -237,7 +224,6 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
           )}
         </div>
       </div>
-      {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}
     </dialog>
   );
 }

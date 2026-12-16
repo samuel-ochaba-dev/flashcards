@@ -3,16 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Card, Deck } from "@/lib/types";
-import { remindCard, reviewCard } from "@/app/reminder-actions";
+import { reviewCard } from "@/app/reminder-actions";
 import { accentFor, initialOf } from "@/lib/accent";
-import { formatInterval, formatUntil, nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
+import { RATINGS, formatInterval, nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
 import { useSaveQueue } from "@/lib/useSaveQueue";
 import AddCardButton from "./AddCardButton";
 import CardStack from "./CardStack";
 import FlipCard from "./FlipCard";
 import PageHeader from "./PageHeader";
 import RatingBar from "./RatingBar";
-import RemindDialog from "./RemindDialog";
 import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, PencilIcon } from "./icons";
 
 export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
@@ -20,7 +19,7 @@ export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
       <PageHeader
-        back="/cards"
+        back="/"
         eyebrow={`Studying · ${cards.length} card${cards.length === 1 ? "" : "s"}`}
         title={deck.title}
         subtitle={deck.description}
@@ -59,7 +58,9 @@ export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
   );
 }
 
-type Tally = Record<Rating, number>;
+// The end-of-deck summary: the same-day times (30m … 12h) count as "Again".
+type Tally = Record<"again" | "good" | "easy", number>;
+const bucket = (rating: Rating): keyof Tally => (rating === "good" || rating === "easy" ? rating : "again");
 
 function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
   const [index, setIndex] = useState(0);
@@ -67,7 +68,6 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
   const [finished, setFinished] = useState(false);
   const [intervals, setIntervals] = useState<Record<string, number>>({}); // updated after rating
   const [tally, setTally] = useState<Tally>({ again: 0, good: 0, easy: 0 });
-  const [remind, setRemind] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const i = Math.min(index, cards.length - 1);
@@ -88,7 +88,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
   // Saves happen in the background: the next card shows at once. If a save fails, say which card.
   const save = useSaveQueue((message) => flash(message, false));
 
-  // After rating / setting a reminder: show when it comes back, then move on straight away.
+  // After rating: show when it comes back, then move on straight away.
   const done = (message: string) => {
     flash(message, true);
     if (last) setFinished(true);
@@ -100,22 +100,12 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
     const id = card.id;
     const n = i + 1;
     setIntervals((m) => ({ ...m, [id]: nextInterval(interval, rating) }));
-    setTally((t) => ({ ...t, [rating]: t[rating] + 1 }));
+    setTally((t) => ({ ...t, [bucket(rating)]: t[bucket(rating)] + 1 }));
     save(async () => {
       const r = await reviewCard(id, rating);
       return "error" in r ? { error: `Card #${n} wasn't saved: ${r.error}` } : r;
     });
     done(`Back in ${formatInterval(nextDelayMinutes(interval, rating))}`);
-  };
-
-  const remindAt = (when: Date) => {
-    const id = card.id;
-    const n = i + 1;
-    save(async () => {
-      const r = await remindCard(id, when.toISOString());
-      return "error" in r ? { error: `Card #${n}'s reminder wasn't saved: ${r.error}` } : r;
-    });
-    done(`Reminder ${formatUntil(when.toISOString())}`);
   };
 
   const go = useCallback(
@@ -143,7 +133,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
         if (!e.repeat) setFlipped((f) => !f);
       } else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
-      else if (flipped && !e.repeat && ["1", "2", "3"].includes(e.key)) rate((["again", "good", "easy"] as const)[Number(e.key) - 1]);
+      else if (flipped && !e.repeat && /^[1-9]$/.test(e.key) && RATINGS[Number(e.key) - 1]) rate(RATINGS[Number(e.key) - 1]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -221,7 +211,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
       <div className="mt-3 shrink-0">
         {finished ? (
           <div className="flex gap-2">
-            <Link href="/cards" className="btn btn-secondary min-h-13 flex-1">
+            <Link href="/" className="btn btn-secondary min-h-13 flex-1">
               All decks
             </Link>
             <button className="btn btn-primary min-h-13 flex-1" onClick={restart}>
@@ -229,12 +219,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
             </button>
           </div>
         ) : flipped ? (
-          <RatingBar
-            interval={interval}
-            onRate={rate}
-            onRemindIn={(minutes) => remindAt(new Date(Date.now() + minutes * 60_000))}
-            onRemind={() => setRemind(true)}
-          />
+          <RatingBar interval={interval} onRate={rate} />
         ) : (
           <div className="flex gap-2">
             <button
@@ -268,7 +253,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
           <p className="mt-2.5 hidden h-4 items-center justify-center gap-1.5 text-xs text-muted sm:flex">
             {flipped ? (
               <>
-                <Kbd>1</Kbd> <Kbd>2</Kbd> <Kbd>3</Kbd> to rate · <Kbd>Space</Kbd> to flip back
+                <Kbd>1</Kbd>–<Kbd>{RATINGS.length}</Kbd> to rate · <Kbd>Space</Kbd> to flip back
               </>
             ) : (
               <>
@@ -278,7 +263,6 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
           </p>
         )}
       </div>
-      {remind && <RemindDialog onPick={remindAt} onClose={() => setRemind(false)} />}
     </div>
   );
 }
