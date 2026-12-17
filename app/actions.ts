@@ -92,6 +92,7 @@ export async function saveDeck(
       }
     } else {
       // Existing deck: one read (ownership + current cards), then the writes in parallel.
+      const existingId = deckId;
       const { data: current, error: readError } = await supabase
         .from("decks")
         .select("id, title, description, cards(id, position, prompt, answer)")
@@ -113,7 +114,7 @@ export async function saveDeck(
           kept.add(prev.id);
           if (prev.position === position && prev.prompt === q.prompt && prev.answer === q.answer) return; // unchanged
         }
-        changed.push({ ...(prev && { id: prev.id }), deck_id: id, position, prompt: q.prompt, answer: q.answer });
+        changed.push({ ...(prev && { id: prev.id }), deck_id: existingId, position, prompt: q.prompt, answer: q.answer });
       });
       const removed = [...old.keys()].filter((cardId) => !kept.has(cardId));
       const detailsChanged = current.title !== row.title || (current.description ?? null) !== row.description;
