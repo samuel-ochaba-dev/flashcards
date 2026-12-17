@@ -3,7 +3,8 @@
 import FitText from "./FitText";
 import { RotateIcon } from "./icons";
 
-// The study card: question on the front, answer on the back, a thin deck-colored strip on top. Tap to flip.
+// The study card, like a paper index card: question on the front; on the back, the answer
+// with the question kept small above it. Tap to flip.
 export default function FlipCard({
   cardKey,
   prompt,
@@ -19,20 +20,21 @@ export default function FlipCard({
   flipped: boolean;
   onFlip: () => void;
   accent: string;
-  corner?: string; // small text in the top-right, e.g. "Card 3"
+  corner?: string; // small text in the top-right, e.g. "No. 3"
 }) {
-  const face =
-    "flip-face card relative flex h-full min-h-0 flex-col overflow-hidden rounded-3xl px-5 pt-5 pb-3 text-center sm:px-8 sm:pt-6 sm:pb-4";
-  const strip = <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: accent }} />;
-  const top = (label: React.ReactNode) => (
-    <div className="flex shrink-0 items-center justify-between gap-2">
-      {label}
-      {corner && <span className="text-xs font-semibold text-muted tabular-nums">{corner}</span>}
+  const face = "flip-face card-raised relative flex h-full min-h-0 flex-col overflow-hidden rounded-[28px] px-6 pt-5 pb-4 sm:px-10 sm:pt-7 sm:pb-5";
+  const top = (label: string) => (
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line pb-3.5">
+      <span className="eyebrow flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent }} aria-hidden />
+        {label}
+      </span>
+      {corner && <span className="font-display text-[13px] text-muted italic tabular-nums">{corner}</span>}
     </div>
   );
   const hint = (text: string) => (
-    <p className="mt-1 flex shrink-0 items-center justify-center gap-1.5 text-xs font-medium text-muted/80 [@media(max-height:600px)]:hidden">
-      <RotateIcon className="text-[0.9em]" /> {text}
+    <p className="mt-2 flex shrink-0 items-center justify-center gap-1.5 text-[12px] text-faint [@media(max-height:600px)]:hidden">
+      <RotateIcon className="text-[0.95em]" /> {text}
     </p>
   );
 
@@ -42,19 +44,14 @@ export default function FlipCard({
       <div key={cardKey} className="flip card-enter h-full">
         <div className={`flip-inner h-full ${flipped ? "flipped" : ""}`}>
           <div className={face}>
-            {strip}
-            {top(<span className="chip bg-surface-2 tracking-wide text-muted uppercase ring-1 ring-line">Question</span>)}
-            <FitText text={prompt} className="font-semibold" />
+            {top("Question")}
+            <FitText text={prompt} max={42} className="font-display font-normal tracking-[-0.015em]" />
             {hint("Tap to reveal the answer")}
           </div>
-          <div className={`${face} flip-back bg-linear-to-b from-brand-50/70 via-surface to-surface dark:from-brand-500/10`}>
-            {strip}
-            {top(
-              <span className="chip bg-brand-50 tracking-wide text-brand-700 uppercase ring-1 ring-brand-100 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/20">
-                Answer
-              </span>,
-            )}
-            <FitText text={answer} className="font-bold" />
+          <div className={`${face} flip-back`}>
+            {top("Answer")}
+            <p className="mt-3.5 line-clamp-2 shrink-0 font-display text-[15px] leading-snug text-muted italic">{prompt}</p>
+            <FitText text={answer} max={42} className="font-display font-medium tracking-[-0.015em]" />
             {hint("Tap to see the question")}
           </div>
         </div>

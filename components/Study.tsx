@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Card, Deck } from "@/lib/types";
 import { reviewCard } from "@/app/reminder-actions";
-import { accentFor, initialOf } from "@/lib/accent";
+import { accentFor } from "@/lib/accent";
 import { RATINGS, formatInterval, nextDelayMinutes, nextInterval, type Rating } from "@/lib/schedule";
 import { useSaveQueue } from "@/lib/useSaveQueue";
 import AddCardButton from "./AddCardButton";
@@ -17,21 +17,17 @@ import { AlertIcon, ArrowLeftIcon, ArrowRightIcon, CheckIcon, PencilIcon } from 
 export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
   const accent = accentFor(deck.id);
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+    <div className="page-in mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
       <PageHeader
         back="/"
-        eyebrow={`Studying · ${cards.length} card${cards.length === 1 ? "" : "s"}`}
-        title={deck.title}
-        subtitle={deck.description}
-        tile={
-          <span
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-base font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
-            style={{ background: `linear-gradient(135deg, ${accent}, color-mix(in oklab, ${accent} 70%, black))` }}
-            aria-hidden
-          >
-            {initialOf(deck.title)}
+        eyebrow={
+          <span className="inline-flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full" style={{ background: accent }} aria-hidden />
+            {cards.length} card{cards.length === 1 ? "" : "s"}
           </span>
         }
+        title={deck.title}
+        subtitle={deck.description}
         actions={
           <>
             <AddCardButton deckId={deck.id} deckTitle={deck.title} />
@@ -43,13 +39,11 @@ export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
       />
 
       {cards.length === 0 ? (
-        <div className="mt-4 flex min-h-0 flex-1">
-          <div className="card flex w-full flex-col items-center justify-center gap-2 px-6 text-center">
-            <CardStack className="mb-3 [@media(max-height:560px)]:hidden" />
-            <p className="text-lg font-bold">This deck is empty</p>
-            <p className="mb-3 max-w-xs text-muted">Add a few cards: a question on the front, the answer on the back.</p>
-            <AddCardButton deckId={deck.id} deckTitle={deck.title} variant="primary" />
-          </div>
+        <div className="mt-5 flex min-h-0 flex-1 flex-col items-center justify-center gap-1 rounded-[24px] border border-dashed border-line-strong px-6 text-center">
+          <CardStack className="mb-5 [@media(max-height:560px)]:hidden" />
+          <p className="font-display text-[26px] leading-tight tracking-[-0.015em]">An empty deck</p>
+          <p className="mb-4 max-w-xs text-[13.5px] text-muted">A question on the front, the answer on the back. Add a few to begin.</p>
+          <AddCardButton deckId={deck.id} deckTitle={deck.title} variant="primary" />
         </div>
       ) : (
         <Flashcards cards={cards} accent={accent} />
@@ -58,7 +52,6 @@ export default function Study({ deck, cards }: { deck: Deck; cards: Card[] }) {
   );
 }
 
-// The end-of-deck summary: the same-day times (30m … 12h) count as "Again".
 type Tally = Record<"again" | "good" | "easy", number>;
 const bucket = (rating: Rating): keyof Tally => (rating === "good" || rating === "easy" ? rating : "again");
 
@@ -68,7 +61,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
   const [finished, setFinished] = useState(false);
   const [intervals, setIntervals] = useState<Record<string, number>>({}); // updated after rating
   const [tally, setTally] = useState<Tally>({ again: 0, good: 0, easy: 0 });
-  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
+  const [note, setNote] = useState<{ text: string; ok: boolean; id: number } | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const i = Math.min(index, cards.length - 1);
   const card = cards[i];
@@ -80,7 +73,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
     if (ok && Date.now() < errorUntil.current) return; // keep a save error on screen long enough to read
     if (!ok) errorUntil.current = Date.now() + 5000;
     clearTimeout(noteTimer.current);
-    setNote({ text, ok });
+    setNote({ text, ok, id: Date.now() }); // id: a new note replays its entrance
     noteTimer.current = setTimeout(() => setNote(null), ok ? 1800 : 5000);
   };
   useEffect(() => () => clearTimeout(noteTimer.current), []);
@@ -139,59 +132,63 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const navButton = "btn btn-secondary min-h-13 w-13 shrink-0 px-0";
+  const navButton = "btn-round h-13 w-13 text-[18px]";
   const position = finished ? cards.length : i + 1;
   const rated = tally.again + tally.good + tally.easy;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Progress */}
-      <div className="mt-3 mb-3 flex shrink-0 items-center gap-3 sm:mt-4">
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink/8 ring-1 ring-line ring-inset">
+      {/* Progress: a hairline that fills (transform only) */}
+      <div className="mt-4 mb-4 flex shrink-0 items-center gap-3 sm:mt-5">
+        <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-ink/[0.08]">
           <div
-            className="h-full rounded-full transition-[width] duration-300"
-            style={{ width: `${(position / cards.length) * 100}%`, background: accent }}
+            className="h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-[var(--ease-out-soft)]"
+            style={{ transform: `scaleX(${position / cards.length})` }}
           />
         </div>
-        <span className="chip bg-surface text-ink tabular-nums ring-1 ring-line">
-          {position} / {cards.length}
+        <span className="text-[12.5px] text-muted tabular-nums">
+          <span className="font-medium text-ink">{position}</span> / {cards.length}
         </span>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* "Back in 10 min" etc.: floats over the card, so nothing jumps */}
+        {/* "Back in 10m" etc.: floats over the card, so nothing jumps */}
         {note && (
-          <div className="pointer-events-none absolute inset-x-0 -top-1 z-10 flex justify-center">
-            <span role="status" className="chip h-8 bg-ink px-3.5 text-[13px] text-canvas shadow-lg">
-              {note.ok ? <CheckIcon className="text-emerald-400" /> : <AlertIcon className="text-rose-400" />} {note.text}
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center">
+            <span
+              key={note.id}
+              role="status"
+              className="toast-in inline-flex h-9 items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-on-ink shadow-[var(--shadow-pop)]"
+            >
+              {note.ok ? <CheckIcon className="text-[#7cc49a]" /> : <AlertIcon className="text-[#f0786e]" />} {note.text}
             </span>
           </div>
         )}
 
         {finished ? (
-          <div className="card flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden px-6 text-center">
-            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-linear-to-br from-emerald-400 to-emerald-600 text-3xl text-white shadow-[0_10px_24px_-8px_rgb(5_150_105/0.6)] [@media(max-height:560px)]:hidden">
+          <div className="card-raised page-in flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-6 text-center">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-easy-soft text-2xl text-easy [@media(max-height:560px)]:hidden">
               <CheckIcon />
             </span>
-            <p className="mt-3 text-xl font-bold">Deck complete</p>
-            <p className="max-w-sm text-muted">
-              You went through all {cards.length} card{cards.length === 1 ? "" : "s"}. Due cards will pop up when it&apos;s time.
+            <p className="mt-5 font-display text-[34px] leading-tight tracking-[-0.02em] sm:text-[42px]">Deck complete.</p>
+            <p className="mt-1 max-w-sm text-[14px] text-muted">
+              All {cards.length} card{cards.length === 1 ? "" : "s"} done. Each one comes back when it&apos;s due.
             </p>
             {rated > 0 && (
-              <div className="mt-4 grid w-full max-w-sm grid-cols-3 gap-2">
+              <dl className="mt-7 grid w-full max-w-sm grid-cols-3 divide-x divide-line border-y border-line">
                 {(
                   [
-                    ["again", "Again", "text-rose-600 dark:text-rose-300"],
-                    ["good", "Good", "text-brand-600 dark:text-brand-300"],
-                    ["easy", "Easy", "text-emerald-600 dark:text-emerald-300"],
+                    ["again", "Again", "text-again"],
+                    ["good", "Good", "text-ink"],
+                    ["easy", "Easy", "text-easy"],
                   ] as const
                 ).map(([key, label, color]) => (
-                  <div key={key} className="rounded-xl bg-surface-2 px-2 py-2.5 ring-1 ring-line">
-                    <p className={`text-2xl leading-none font-bold tabular-nums ${color}`}>{tally[key]}</p>
-                    <p className="mt-1 text-xs font-semibold text-muted">{label}</p>
+                  <div key={key} className="py-3.5">
+                    <dd className={`font-display text-[30px] leading-none tabular-nums ${color}`}>{tally[key]}</dd>
+                    <dt className="mt-1.5 text-[12px] text-muted">{label}</dt>
                   </div>
                 ))}
-              </div>
+              </dl>
             )}
           </div>
         ) : (
@@ -202,26 +199,27 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
             accent={accent}
-            corner={`#${i + 1}`}
+            corner={`No. ${i + 1}`}
           />
         )}
       </div>
 
       {/* One row of controls: move / show answer, or (answer showing) how well did you know it? */}
-      <div className="mt-3 shrink-0">
+      {/* relative: painted above the card's shadow (the transformed card paints in a later layer) */}
+      <div className="relative mt-4 shrink-0">
         {finished ? (
           <div className="flex gap-2">
-            <Link href="/" className="btn btn-secondary min-h-13 flex-1">
+            <Link href="/" className="btn btn-secondary min-h-13 flex-1 rounded-full">
               All decks
             </Link>
-            <button className="btn btn-primary min-h-13 flex-1" onClick={restart}>
+            <button className="btn btn-primary min-h-13 flex-1 rounded-full" onClick={restart}>
               Study again
             </button>
           </div>
         ) : flipped ? (
           <RatingBar interval={interval} onRate={rate} />
         ) : (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               className={navButton}
               aria-label="Previous card"
@@ -233,7 +231,7 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
             >
               <ArrowLeftIcon />
             </button>
-            <button className="btn btn-primary min-h-13 flex-1" onClick={() => setFlipped(true)}>
+            <button className="btn btn-primary min-h-13 flex-1 rounded-full" onClick={() => setFlipped(true)}>
               Show answer
             </button>
             <button
@@ -250,27 +248,21 @@ function Flashcards({ cards, accent }: { cards: Card[]; accent: string }) {
           </div>
         )}
         {!finished && (
-          <p className="mt-2.5 hidden h-4 items-center justify-center gap-1.5 text-xs text-muted sm:flex">
+          <p className="mt-3 hidden h-5 items-center justify-center gap-1.5 text-[12px] text-faint sm:flex">
             {flipped ? (
               <>
-                <Kbd>1</Kbd>–<Kbd>{RATINGS.length}</Kbd> to rate · <Kbd>Space</Kbd> to flip back
+                <kbd className="keycap">1</kbd>–<kbd className="keycap">{RATINGS.length}</kbd> to rate <span className="mx-1.5">·</span>
+                <kbd className="keycap">Space</kbd> to flip back
               </>
             ) : (
               <>
-                <Kbd>Space</Kbd> to flip · <Kbd>←</Kbd> <Kbd>→</Kbd> to move
+                <kbd className="keycap">Space</kbd> to flip <span className="mx-1.5">·</span>
+                <kbd className="keycap">←</kbd> <kbd className="keycap">→</kbd> to move
               </>
             )}
           </p>
         )}
       </div>
     </div>
-  );
-}
-
-function Kbd({ children }: { children: React.ReactNode }) {
-  return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-surface px-1.5 font-sans text-[11px] font-semibold text-ink ring-1 ring-line shadow-[0_1px_0_var(--line)]">
-      {children}
-    </kbd>
   );
 }

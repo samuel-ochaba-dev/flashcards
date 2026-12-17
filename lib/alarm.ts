@@ -92,7 +92,14 @@ export function unlockAudio() {
   };
   window.addEventListener("pointerdown", unlock, true);
   window.addEventListener("keydown", unlock, true);
+  // Creating the AudioContext is slow (it starts the audio engine). Do it while the page is idle,
+  // so the first tap only has to resume it, instead of stalling whatever was tapped.
+  // (It starts suspended: browsers still need the tap to let it play.)
+  const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1200));
+  const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
+  const prewarm = idle(() => audio());
   return () => {
+    cancelIdle(prewarm);
     window.removeEventListener("pointerdown", unlock, true);
     window.removeEventListener("keydown", unlock, true);
   };

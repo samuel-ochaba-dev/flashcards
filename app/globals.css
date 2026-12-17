@@ -1,56 +1,90 @@
 @import "tailwindcss";
 
 /* ── Design tokens ────────────────────────────────────────────────────────────────────────────
-   Dark mode follows the system setting (Tailwind's default `dark:` = prefers-color-scheme).
-   Surfaces: a soft tinted canvas with white "paper" cards on top. */
+   "Study paper": warm paper, ink, hairlines. Colour only where it carries meaning
+   (due = ember, Again = crimson, Easy = green, a quiet swatch per deck).
+   Dark mode follows the system setting (Tailwind's default `dark:` = prefers-color-scheme). */
 
 :root {
-  --canvas: #f4f5f9;
-  --surface: #ffffff;
-  --surface-2: #f8f9fc; /* insets inside a card */
-  --line: #e6e7ef;
-  --ink: #15161c;
-  --muted: #6b6f80;
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px -2px rgb(16 24 40 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.04), 0 14px 28px -8px rgb(16 24 40 / 0.14);
-  --shadow-pop: 0 24px 48px -12px rgb(16 24 40 / 0.28), 0 2px 6px rgb(16 24 40 / 0.06);
+  --canvas: #f6f5f1;
+  --surface: #fffefc;
+  --surface-2: #f1efea; /* insets, hover */
+  --line: rgb(30 27 22 / 0.09);
+  --line-strong: rgb(30 27 22 / 0.16);
+  --ink: #1a1916;
+  --ink-hover: #33312c;
+  --ink-soft: #45423c; /* strong secondary text */
+  --muted: #78746b;
+  --faint: #a9a59c;
+  --on-ink: #fbfaf6;
+
+  --ember: #c2561b; /* due / needs attention */
+  --ember-soft: rgb(194 86 27 / 0.1);
+  --again: #b3261e;
+  --again-soft: rgb(179 38 30 / 0.07);
+  --easy: #2e6b4a;
+  --easy-soft: rgb(46 107 74 / 0.08);
+
+  --shadow-xs: 0 1px 0 rgb(30 27 22 / 0.04);
+  --shadow-card: 0 1px 1px rgb(30 27 22 / 0.03), 0 2px 6px -2px rgb(30 27 22 / 0.06);
+  --shadow-raised: 0 1px 1px rgb(30 27 22 / 0.03), 0 6px 16px -6px rgb(30 27 22 / 0.1), 0 18px 40px -18px rgb(30 27 22 / 0.14);
+  --shadow-pop: 0 2px 4px rgb(30 27 22 / 0.05), 0 28px 64px -20px rgb(30 27 22 / 0.32);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #0b0c10;
-    --surface: #15161d;
-    --surface-2: #1b1c24;
-    --line: rgb(255 255 255 / 0.08);
-    --ink: #f1f2f6;
-    --muted: #9a9eae;
+    --canvas: #0f0f0e;
+    --surface: #181816;
+    --surface-2: #211f1d;
+    --line: rgb(255 248 235 / 0.08);
+    --line-strong: rgb(255 248 235 / 0.15);
+    --ink: #f0eee8;
+    --ink-hover: #ffffff;
+    --ink-soft: #d3d0c8;
+    --muted: #9b978e;
+    --faint: #6d6a63;
+    --on-ink: #151513;
+
+    --ember: #ec8a4f;
+    --ember-soft: rgb(236 138 79 / 0.13);
+    --again: #f0786e;
+    --again-soft: rgb(240 120 110 / 0.1);
+    --easy: #7cc49a;
+    --easy-soft: rgb(124 196 154 / 0.1);
+
+    --shadow-xs: 0 1px 0 rgb(0 0 0 / 0.3);
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 14px 28px -8px rgb(0 0 0 / 0.6);
-    --shadow-pop: 0 24px 48px -12px rgb(0 0 0 / 0.7);
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 40px -18px rgb(0 0 0 / 0.7);
+    --shadow-pop: 0 2px 4px rgb(0 0 0 / 0.4), 0 28px 64px -20px rgb(0 0 0 / 0.8);
+    --highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
 }
 
 @theme inline {
-  --font-sans: var(--font-figtree), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-newsreader), ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-soft: var(--ink-soft);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-on-ink: var(--on-ink);
+  --color-ember: var(--ember);
+  --color-ember-soft: var(--ember-soft);
+  --color-again: var(--again);
+  --color-again-soft: var(--again-soft);
+  --color-easy: var(--easy);
+  --color-easy-soft: var(--easy-soft);
 
-  /* Brand: a confident violet-blue */
-  --color-brand-50: #f1f1ff;
-  --color-brand-100: #e4e3ff;
-  --color-brand-200: #cdcbff;
-  --color-brand-300: #aba7ff;
-  --color-brand-400: #8580fb;
-  --color-brand-500: #6761f4;
-  --color-brand-600: #5246e5;
-  --color-brand-700: #443ac9;
-  --color-brand-800: #3832a2;
-  --color-brand-900: #302d80;
-  --color-brand-950: #1d1a4b;
+  --ease-out-soft: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --ease-spring: cubic-bezier(0.3, 1.2, 0.4, 1);
 }
 
 @layer base {
@@ -61,98 +95,165 @@
     overscroll-behavior: none;
   }
   body {
-    @apply bg-canvas font-sans text-ink antialiased;
+    @apply bg-canvas font-sans text-[15px] text-ink antialiased;
     -webkit-tap-highlight-color: transparent;
+    font-feature-settings: "ss01", "cv11";
+    text-rendering: optimizeLegibility;
   }
-  h1,
-  h2,
-  h3 {
-    letter-spacing: -0.015em;
+  ::selection {
+    background: rgb(194 86 27 / 0.18);
+  }
+  /* One crisp focus style everywhere: an ink outline just outside the control. */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
   }
 }
 
 @layer components {
+  /* Small uppercase label above a section or value */
+  .eyebrow {
+    @apply text-[11px] leading-4 font-medium tracking-[0.14em] text-muted uppercase;
+  }
+
   /* Paper card */
+  /* (Hairlines are part of each box-shadow here: a Tailwind ring on the same element would replace it.) */
   .card {
-    @apply rounded-2xl bg-surface ring-1 ring-line;
-    box-shadow: var(--shadow-card);
+    @apply rounded-[20px] bg-surface;
+    box-shadow: 0 0 0 1px var(--line), var(--shadow-card), var(--highlight);
   }
-  /* Cards you can click: lift on hover */
-  .card-hover {
-    @apply transition duration-200 hover:-translate-y-px;
+  .card-raised {
+    @apply rounded-[22px] bg-surface;
+    box-shadow: 0 0 0 1px var(--line), var(--shadow-raised), var(--highlight);
   }
-  .card-hover:hover {
-    box-shadow: var(--shadow-lift);
+  /* Something you can press: a little give, never a layout change. */
+  .pressable {
+    @apply transition-[background-color,transform] duration-150 ease-out active:scale-[0.985];
   }
 
   .btn {
     touch-action: manipulation;
-    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 font-semibold outline-none select-none transition duration-150 focus-visible:ring-4 focus-visible:ring-brand-500/25 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-medium tracking-[-0.005em] select-none;
+    @apply transition-[background-color,color,transform,opacity] duration-150 ease-out active:scale-[0.98];
+    @apply disabled:pointer-events-none disabled:opacity-35;
   }
   .btn-primary {
-    @apply bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-400;
+    @apply bg-ink text-on-ink hover:bg-ink-hover;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.16),
-      0 1px 2px rgb(16 24 40 / 0.18),
-      0 4px 12px -4px rgb(82 70 229 / 0.5);
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 1px 2px rgb(0 0 0 / 0.18);
   }
   .btn-secondary {
-    @apply bg-surface text-ink ring-1 ring-line hover:bg-surface-2;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
-  }
-  .btn-danger {
-    @apply text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50;
+    @apply bg-surface text-ink hover:bg-surface-2;
+    box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-xs);
   }
   .btn-ghost {
-    @apply text-muted hover:bg-ink/5 hover:text-ink;
+    @apply text-muted hover:bg-ink/[0.05] hover:text-ink;
   }
   .btn-icon {
-    @apply inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted outline-none select-none transition hover:bg-ink/5 hover:text-ink focus-visible:ring-4 focus-visible:ring-brand-500/25 active:scale-95 disabled:pointer-events-none disabled:opacity-25;
+    touch-action: manipulation;
+    @apply inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[17px] text-muted select-none;
+    @apply transition-[background-color,color,transform] duration-150 ease-out hover:bg-ink/[0.05] hover:text-ink active:scale-95;
+    @apply disabled:pointer-events-none disabled:opacity-25;
+  }
+  /* Round control with a hairline: back, nav arrows */
+  .btn-round {
+    touch-action: manipulation;
+    @apply inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-[17px] text-ink select-none;
+    @apply transition-[background-color,transform] duration-150 ease-out hover:bg-surface-2 active:scale-95;
+    @apply disabled:pointer-events-none disabled:opacity-30;
+    box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-xs);
+  }
+
+  /* Keyboard hint */
+  .keycap {
+    @apply inline-flex h-[19px] min-w-[19px] items-center justify-center rounded-[5px] border border-b-2 border-line-strong px-1 font-sans text-[10.5px] font-medium text-muted tabular-nums;
   }
 
   /* Small status pill */
   .chip {
-    @apply inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap;
+    @apply inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap tabular-nums;
   }
 
   .menu {
-    @apply overflow-hidden rounded-2xl bg-surface py-1.5 ring-1 ring-line;
-    box-shadow: var(--shadow-pop);
+    @apply overflow-hidden rounded-2xl bg-surface p-1.5;
+    box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
+    animation: pop-in 0.16s var(--ease-out-soft);
+    transform-origin: top right;
   }
   .menu-item {
-    @apply flex min-h-11 w-full items-center gap-3 px-4 text-left text-[15px] font-medium transition hover:bg-ink/5;
+    @apply flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-[10px] px-3 text-left text-sm font-medium transition-colors hover:bg-ink/[0.05];
   }
 
   .input {
-    @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base outline-none transition placeholder:text-muted/70 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+    @apply w-full rounded-xl bg-surface px-3.5 py-2.5 text-[15px] transition-[box-shadow] duration-150 outline-none placeholder:text-faint;
+    box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-xs);
+  }
+  .input:focus {
+    box-shadow:
+      0 0 0 1px var(--ink),
+      0 0 0 4px rgb(30 27 22 / 0.06);
   }
   .label {
-    @apply mb-1.5 block text-sm font-semibold text-muted;
+    @apply mb-1.5 block text-[13px] font-medium text-ink-soft;
   }
 
-  /* Code textarea inside a dark CodeBox */
+  /* Code textarea inside an ink CodeBox */
   .code-area {
-    @apply block min-h-0 w-full flex-1 resize-none bg-transparent p-4 font-mono text-[13px] leading-relaxed text-[#d7dae6] caret-brand-300 outline-none selection:bg-brand-500/40;
+    @apply block min-h-0 w-full flex-1 resize-none bg-transparent p-4 font-mono text-[12.5px] leading-relaxed text-[#e6e3dc] caret-[#ec8a4f] outline-none selection:bg-white/15;
   }
 
   /* Popup panel */
   .sheet {
     @apply bg-surface text-ink;
-    box-shadow: var(--shadow-pop);
+    box-shadow: 0 0 0 1px var(--line), var(--shadow-pop);
   }
 }
 
-/* Popups ease in instead of snapping open. */
+/* ── Motion: transform and opacity only, so it stays on the compositor and never janks. ───────── */
+
+/* Screens settle in instead of snapping. */
+.page-in {
+  animation: page-in 0.32s var(--ease-out-soft) both;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* Children appear one after another (set --i on each). */
+.stagger > * {
+  animation: page-in 0.4s var(--ease-out-soft) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
 dialog[open] {
-  animation: dialog-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  animation: dialog-in 0.26s var(--ease-out-soft);
 }
 dialog[open]::backdrop {
+  background: rgb(18 16 12 / 0.38);
   animation: fade-in 0.2s ease-out;
+}
+@media (prefers-color-scheme: dark) {
+  dialog[open]::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
 }
 @keyframes dialog-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.97);
+    transform: translateY(12px) scale(0.985);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
   }
 }
 @keyframes fade-in {
@@ -160,27 +261,26 @@ dialog[open]::backdrop {
     opacity: 0;
   }
 }
+.toast-in {
+  animation: toast-in 0.24s var(--ease-spring);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
 
 /* 3D flip card. Both faces sit in the same grid cell, so the card is as tall as its bigger face. */
 .flip {
-  perspective: 1400px;
+  perspective: 1600px;
   touch-action: manipulation; /* fast taps flip at once, no double-tap zoom */
 }
 .flip-inner {
   display: grid;
   transform-style: preserve-3d;
-  transition: transform 0.36s cubic-bezier(0.3, 0.7, 0.25, 1);
+  transition: transform 0.5s cubic-bezier(0.25, 0.85, 0.25, 1);
   will-change: transform;
-}
-/* The next card slides in, so moving on feels continuous instead of a hard swap. */
-.card-enter {
-  animation: card-enter 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-@keyframes card-enter {
-  from {
-    opacity: 0;
-    transform: translateX(14px);
-  }
 }
 .flip-inner.flipped {
   transform: rotateY(180deg);
@@ -193,13 +293,53 @@ dialog[open]::backdrop {
 .flip-back {
   transform: rotateY(180deg);
 }
+/* The next card slides in, so moving on feels continuous instead of a hard swap. */
+.card-enter {
+  animation: card-enter 0.34s var(--ease-out-soft);
+}
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateX(18px) rotate(0.6deg);
+  }
+}
+
+/* Skeleton shimmer (a moving highlight, transform only) */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(30 27 22 / 0.055);
+}
+@media (prefers-color-scheme: dark) {
+  .skeleton {
+    background: rgb(255 248 235 / 0.06);
+  }
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-color-scheme: dark) {
+  .skeleton::after {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.04), transparent);
+  }
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .flip-inner,
-  .card-enter,
-  dialog[open],
-  dialog[open]::backdrop {
-    transition: none;
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

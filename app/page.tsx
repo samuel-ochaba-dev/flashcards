@@ -60,10 +60,10 @@ export default async function Home() {
   const sum = (k: "count" | "due" | "learned") => decks.reduce((n, d) => n + d[k], 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 sm:gap-5">
+    <div className="page-in flex min-h-0 flex-1 flex-col gap-5 sm:gap-7">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <Logo />
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <NotificationsButton />
           <AccountMenu name={user.name} />
         </div>
@@ -78,12 +78,12 @@ export default async function Home() {
       />
 
       <section className="flex min-h-0 flex-1 flex-col">
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-          <h2 className="font-bold">
-            Your decks <span className="ml-1 font-semibold text-muted">{decks.length}</span>
+        <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-line pb-3">
+          <h2 className="font-display text-[22px] leading-none font-medium tracking-[-0.015em]">
+            Decks <span className="ml-1 font-sans text-[13px] font-normal tracking-normal text-muted tabular-nums">{decks.length}</span>
           </h2>
           {decks.length > 0 && (
-            <Link href="/new" className="btn btn-primary min-h-10 px-4 text-sm">
+            <Link href="/new" className="btn btn-secondary min-h-9 rounded-full px-3.5 text-[13.5px]">
               <PlusIcon /> New deck
             </Link>
           )}
@@ -97,11 +97,11 @@ export default async function Home() {
 
 function EmptyState() {
   return (
-    <div className="card flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-      <CardStack className="mb-4 [@media(max-height:600px)]:hidden" />
-      <p className="text-lg font-bold">Create your first deck</p>
-      <p className="max-w-xs text-muted">Write cards or paste a JSON deck. Reminders bring them back right when you&apos;re about to forget.</p>
-      <Link href="/new" className="btn btn-primary mt-3">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 rounded-[20px] border border-dashed border-line-strong px-6 text-center">
+      <CardStack className="mb-5 [@media(max-height:640px)]:hidden" />
+      <p className="font-display text-[24px] leading-tight tracking-[-0.015em]">Your first deck</p>
+      <p className="max-w-xs text-[13.5px] text-muted">Write cards by hand or paste a deck as JSON. Reviews come back right before you&apos;d forget.</p>
+      <Link href="/new" className="btn btn-primary mt-4 min-h-11 rounded-full px-5">
         <PlusIcon /> New deck
       </Link>
     </div>

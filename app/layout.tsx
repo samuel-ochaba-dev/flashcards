@@ -1,12 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree } from "next/font/google";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
 import { getUser } from "@/lib/session";
 import ReviewReminder from "@/components/ReviewReminder";
 import { ConfirmProvider } from "@/components/Confirm";
 
-// The app's typeface (self-hosted by Next.js; no requests to Google from the browser).
-const figtree = Figtree({ subsets: ["latin"], display: "swap", variable: "--font-figtree" });
+// Typefaces, self-hosted by Next.js (no requests to Google from the browser):
+// Geist for the interface, Newsreader (a reading serif with optical sizes) for headlines and card faces.
+const geist = Geist({ subsets: ["latin"], display: "swap", variable: "--font-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "--font-geist-mono", preload: false });
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-newsreader",
+  axes: ["opsz"],
+  style: ["normal", "italic"],
+});
 
 export const metadata: Metadata = {
   title: "Flashcards",
@@ -17,15 +26,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f5f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0c10" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f0e" },
   ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
   return (
-    <html lang="en" className={figtree.variable}>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${newsreader.variable}`}>
       <body>
         <ConfirmProvider>
           {/* Fixed full-screen frame: the page itself never scrolls; each page fits inside. */}

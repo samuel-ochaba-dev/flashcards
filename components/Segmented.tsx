@@ -1,5 +1,6 @@
 "use client";
 
+// Two or three options, one chosen: a recessed track with a raised paper tab.
 export default function Segmented<T extends string>({
   value,
   options,
@@ -10,23 +11,26 @@ export default function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-xl bg-ink/[0.05] p-1 ring-1 ring-line">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={(e) => {
-            e.currentTarget.blur(); // so Space/Enter go to the study shortcuts, not this button
-            onChange(o.value);
-          }}
-          className={`min-h-10 cursor-pointer rounded-lg px-5 text-sm font-semibold transition ${
-            value === o.value ? "bg-surface text-ink shadow-[0_1px_3px_rgb(16_24_40/0.12)] ring-1 ring-line" : "text-muted hover:text-ink"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div className="inline-flex rounded-full bg-ink/[0.05] p-1 ring-1 ring-line">
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            onClick={(e) => {
+              e.currentTarget.blur(); // so Space/Enter go to the study shortcuts, not this button
+              onChange(o.value);
+            }}
+            className={`min-h-9 cursor-pointer rounded-full px-4.5 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-200 ${
+              on ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--line)]" : "text-muted hover:text-ink"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

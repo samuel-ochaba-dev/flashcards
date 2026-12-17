@@ -79,7 +79,7 @@ export default function AddCardButton({
           <PlusIcon />
         </button>
       ) : (
-        <button className="btn btn-primary" onClick={() => show(true)}>
+        <button className="btn btn-primary min-h-11 rounded-full px-5" onClick={() => show(true)}>
           <PlusIcon /> Add card
         </button>
       )}

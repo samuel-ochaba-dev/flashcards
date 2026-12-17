@@ -40,13 +40,13 @@ export default function NotificationsButton() {
   return (
     <>
       <button
-        className={`btn-icon relative ${on ? "text-brand-600 dark:text-brand-400" : ""}`}
+        className={`btn-icon relative ${on ? "text-ink" : ""}`}
         aria-label="Notifications"
         title="Notifications"
         onClick={() => setOpen(true)}
       >
         <BellIcon />
-        {on && <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-brand-500" />}
+        {on && <span className="absolute top-2 right-2 h-[7px] w-[7px] rounded-full bg-easy ring-2 ring-canvas" />}
       </button>
       {open && <NotificationsDialog onClose={() => setOpen(false)} />}
     </>
@@ -60,9 +60,13 @@ function Switch({ on, label, onToggle }: { on: boolean; label: string; onToggle:
       aria-checked={on}
       aria-label={label}
       onClick={onToggle}
-      className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition ${on ? "bg-brand-600 dark:bg-brand-500" : "bg-ink/15"}`}
+      className={`relative h-[26px] w-[44px] shrink-0 cursor-pointer rounded-full transition-colors duration-200 ${on ? "bg-ink" : "bg-ink/15"}`}
     >
-      <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-4" : ""}`} />
+      <span
+        className={`absolute top-[3px] left-[3px] h-5 w-5 rounded-full shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-transform duration-250 ease-[var(--ease-spring)] ${
+          on ? "translate-x-[18px] bg-on-ink" : "bg-white dark:bg-ink-soft"
+        }`}
+      />
     </button>
   );
 }
@@ -88,11 +92,11 @@ function AlertSettings() {
     setNote(ok ? "Felt nothing? Turn on vibration in your phone's settings (and check Do Not Disturb)." : "Your phone blocked it. Tap anywhere on the page, then try again.");
   };
 
-  const action = "btn btn-ghost -my-2 min-h-9 px-2.5 text-sm";
+  const action = "btn btn-ghost -my-2 min-h-9 rounded-full px-3 text-[13px]";
   return (
     <div className="space-y-2">
       <SectionLabel>In the app</SectionLabel>
-      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+      <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line shadow-[var(--shadow-xs)]">
         <SettingRow icon={<VolumeIcon />} title="Chime" text="Plays when a card pops up">
           <button className={action} onClick={playSound}>
             Play
@@ -135,18 +139,18 @@ function AlertSettings() {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="px-1 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">{children}</p>;
+  return <p className="eyebrow px-1">{children}</p>;
 }
 
 function SettingRow({ icon, title, text, children }: { icon: React.ReactNode; title: string; text: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-3.5 py-3">
+    <div className="flex items-center gap-3 px-4 py-3.5">
       <IconTile tone="slate" size="h-9 w-9">
         {icon}
       </IconTile>
       <div className="min-w-0 flex-1">
-        <p className="text-sm leading-tight font-semibold">{title}</p>
-        <div className="mt-0.5 text-xs text-muted">{text}</div>
+        <p className="text-sm leading-tight font-medium">{title}</p>
+        <div className="mt-0.5 text-[12.5px] text-muted">{text}</div>
       </div>
       {children}
     </div>
@@ -227,9 +231,9 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
 
   const pill =
     status === "on"
-      ? ["On", "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/25"]
+      ? ["On", "bg-easy-soft text-easy ring-easy/20"]
       : status === "blocked"
-        ? ["Blocked", "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/25"]
+        ? ["Blocked", "bg-ember-soft text-ember ring-ember/20"]
         : status === "checking"
           ? null
           : ["Off", "bg-surface-2 text-muted ring-line"];
@@ -243,12 +247,12 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
     >
       <DialogHeader icon={<BellIcon />} title="Reminders" subtitle="How due cards reach you" onClose={() => ref.current?.close()} />
 
-      <div className="space-y-4 px-5 pb-5">
+      <div className="space-y-5 px-6 pb-6">
         <AlertSettings />
 
         <div className="space-y-2">
           <SectionLabel>On this device</SectionLabel>
-          <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+          <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line shadow-[var(--shadow-xs)]">
             <SettingRow
               icon={<BellIcon />}
               title="Notifications"
@@ -257,10 +261,10 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
               {pill && <span className={`chip ring-1 ${pill[1]}`}>{pill[0]}</span>}
             </SettingRow>
 
-            {status === "checking" && <p className="border-t border-line px-3.5 py-3 text-sm text-muted">Checking this device…</p>}
+            {status === "checking" && <p className="border-t border-line px-4 py-3 text-sm text-muted">Checking this device…</p>}
 
             {status === "install-ios" && (
-              <ol className="list-decimal space-y-1 border-t border-line bg-brand-50/60 py-3 pr-3.5 pl-8 text-sm dark:bg-brand-500/10">
+              <ol className="list-decimal space-y-1 border-t border-line bg-surface-2/70 py-3 pr-4 pl-9 text-sm marker:text-muted">
                 <li>
                   Tap the <strong>Share</strong> button in Safari.
                 </li>
@@ -272,20 +276,20 @@ function NotificationsDialog({ onClose }: { onClose: () => void }) {
             )}
 
             {status === "unsupported" && (
-              <p className="border-t border-line px-3.5 py-3 text-sm text-muted">
+              <p className="border-t border-line px-4 py-3 text-sm text-muted">
                 This browser can&apos;t receive notifications. Due cards will still pop up while the app is open.
               </p>
             )}
 
             {status === "blocked" && (
-              <p className="border-t border-line bg-amber-50/70 px-3.5 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="border-t border-line bg-ember-soft px-4 py-3 text-sm text-ink-soft">
                 Notifications are blocked for this site. Allow them in your browser or phone settings, then come back here.
               </p>
             )}
           </div>
         </div>
 
-        {message && <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm text-muted ring-1 ring-line">{message}</p>}
+        {message && <p className="page-in rounded-xl bg-surface-2 px-4 py-3 text-[13px] leading-relaxed text-ink-soft ring-1 ring-line">{message}</p>}
       </div>
 
       {(status === "off" || status === "on") && (

@@ -111,32 +111,32 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
   const editingIndex = dialog?.key ? cards.findIndex((c) => c.key === dialog.key) : -1;
   const editing = editingIndex >= 0 ? cards[editingIndex] : undefined;
 
-  const accent = deckId ? accentFor(deckId) : null;
+  const accent = deckId ? accentFor(deckId) : "var(--ink)";
   const status = dirty && deckId ? "unsaved" : deckId ? "saved" : "new";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Deck details: name + description next to the deck's tile */}
-      <section className="card flex shrink-0 items-center gap-3 py-2 pr-2 pl-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      {/* Deck details: a big serif name, like the title page of a notebook */}
+      <section className="flex shrink-0 items-start gap-4 border-b border-line pb-4">
         <span
           aria-hidden
-          className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)] ${accent ? "" : "bg-linear-to-br from-brand-500 to-fuchsia-600"}`}
-          style={accent ? { background: `linear-gradient(135deg, ${accent}, color-mix(in oklab, ${accent} 70%, black))` } : undefined}
+          className="mt-0.5 grid h-12 w-12 shrink-0 place-items-center rounded-xl font-display text-[22px] font-medium"
+          style={{ color: accent, background: `color-mix(in oklab, ${accent} 9%, var(--surface))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${accent} 20%, transparent)` }}
         >
-          {title.trim() ? initialOf(title) : <PlusIcon />}
+          {title.trim() ? initialOf(title) : <PlusIcon className="text-[18px]" />}
         </span>
         <div className="min-w-0 flex-1">
           <input
-            className="block h-9 w-full rounded-lg bg-transparent px-2 text-lg font-bold outline-none placeholder:font-semibold placeholder:text-muted/60 focus:bg-surface-2"
+            className="block h-11 w-full rounded-lg bg-transparent font-display text-[26px] font-medium tracking-[-0.018em] outline-none placeholder:text-faint sm:text-[30px]"
             aria-label="Deck name"
-            placeholder="Deck name"
+            placeholder="Untitled deck"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
           <input
-            className="block h-8 w-full rounded-lg bg-transparent px-2 text-sm text-muted outline-none placeholder:text-muted/60 focus:bg-surface-2 focus:text-ink"
+            className="block h-7 w-full rounded-lg bg-transparent text-[14px] text-muted outline-none placeholder:text-faint focus:text-ink"
             aria-label="Description"
-            placeholder="Add a description (optional)"
+            placeholder="Add a short description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
@@ -144,11 +144,12 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
       </section>
 
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-bold">
-          Cards <span className="chip bg-ink/6 text-muted tabular-nums">{cards.length}</span>
+        <h2 className="flex items-baseline gap-2">
+          <span className="eyebrow">Cards</span>
+          <span className="text-[13px] text-muted tabular-nums">{cards.length}</span>
         </h2>
         {cards.length > 0 && (
-          <button className="btn btn-secondary min-h-10 px-3.5 text-sm" onClick={() => setDialog({ key: null })}>
+          <button className="btn btn-secondary min-h-9 rounded-full px-3.5 text-[13.5px]" onClick={() => setDialog({ key: null })}>
             <PlusIcon /> Add card
           </button>
         )}
@@ -158,14 +159,14 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col">
         {cards.length === 0 ? (
           <button
-            className="group flex w-full flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-ink/12 bg-surface/50 px-6 text-muted transition hover:border-brand-400 hover:bg-brand-50/40 dark:hover:bg-brand-500/5"
+            className="group flex w-full flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[20px] border border-dashed border-line-strong px-6 text-muted transition-colors duration-200 hover:border-ink/30 hover:bg-surface/60"
             onClick={() => setDialog({ key: null })}
           >
-            <span className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-brand-600 text-xl text-white shadow-[0_8px_20px_-8px_rgb(82_70_229/0.7)] transition group-hover:scale-105 dark:bg-brand-500">
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-ink text-[20px] text-on-ink transition-transform duration-200 group-hover:scale-105">
               <PlusIcon />
             </span>
-            <span className="font-semibold text-ink">Add your first card</span>
-            <span className="text-sm">A question on the front, the answer on the back.</span>
+            <span className="font-display text-[22px] tracking-[-0.015em] text-ink">Add your first card</span>
+            <span className="text-[13.5px]">A question on the front, the answer on the back.</span>
           </button>
         ) : (
           <ol className="card divide-y divide-line overflow-hidden">
@@ -180,29 +181,29 @@ export default function DeckEditor({ deckId, initial }: { deckId: string | null;
       <Errors errors={errors} />
 
       {/* Save bar */}
-      <div className="card flex shrink-0 items-center gap-2 p-2 pl-3.5">
-        <p className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+      <div className="card flex shrink-0 items-center gap-2 rounded-full p-1.5 pl-5">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
           {status === "unsaved" ? (
             <>
-              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 shadow-[0_0_0_3px_rgb(245_158_11/0.2)]" />
-              <span className="truncate text-amber-700 dark:text-amber-400">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ember" />
+              <span className="truncate text-ink-soft">
                 Unsaved<span className="hidden sm:inline"> changes</span>
               </span>
             </>
           ) : status === "saved" ? (
-            <span className="flex items-center gap-1 truncate text-muted">
-              <CheckIcon className="text-emerald-500" /> Saved
+            <span className="flex items-center gap-1.5 truncate text-muted">
+              <CheckIcon className="text-easy" /> Saved
             </span>
           ) : (
-            <span className="truncate text-muted">
+            <span className="truncate text-muted tabular-nums">
               {cards.length} card{cards.length === 1 ? "" : "s"}
             </span>
           )}
         </p>
-        <button className="btn btn-ghost min-h-11 px-3.5" onClick={cancel}>
+        <button className="btn btn-ghost min-h-10 rounded-full px-4 text-[14px]" onClick={cancel}>
           Cancel
         </button>
-        <button className="btn btn-primary min-h-11 px-5" onClick={save} disabled={pending}>
+        <button className="btn btn-primary min-h-10 rounded-full px-5 text-[14px]" onClick={save} disabled={pending}>
           {pending ? "Saving…" : deckId ? "Save changes" : "Create deck"}
         </button>
       </div>
@@ -228,18 +229,16 @@ const CardRow = memo(function CardRow({ card: c, number, onOpen }: { card: EditC
   return (
     <li style={{ height: ROW }}>
       <button
-        className="group flex h-full w-full items-center gap-3 pr-3 pl-3.5 text-left transition outline-none hover:bg-surface-2 focus-visible:bg-brand-50 dark:focus-visible:bg-brand-950/40"
+        className="group flex h-full w-full cursor-pointer items-center gap-4 pr-3 pl-4 text-left transition-colors duration-150 hover:bg-surface-2/70 focus-visible:-outline-offset-2"
         title="Edit card"
         onClick={() => onOpen({ key: c.key })}
       >
-        <span className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-surface-2 px-1 text-xs font-bold text-muted tabular-nums ring-1 ring-line">
-          {number}
-        </span>
+        <span className="w-6 shrink-0 text-right font-display text-[15px] text-faint italic tabular-nums">{number}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] leading-snug font-semibold">{c.prompt}</span>
-          <span className="block truncate text-sm leading-snug text-muted">{c.answer}</span>
+          <span className="block truncate text-[15px] leading-snug font-medium">{c.prompt}</span>
+          <span className="block truncate text-[13.5px] leading-snug text-muted">{c.answer}</span>
         </span>
-        <ChevronRightIcon className="text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-muted" />
+        <ChevronRightIcon className="text-faint transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-muted" />
       </button>
     </li>
   );

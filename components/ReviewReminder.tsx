@@ -172,11 +172,11 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
       onClose={() => onClose(cards.slice(i).filter((c) => !answered.current.has(c.id)).map((c) => `${c.id}@${c.dueAt}`))}
       className={`${dialogClass("max-w-md")} bg-canvas outline-none`}
     >
-      <div className="flex h-[min(36rem,calc(100dvh-3rem))] flex-col">
+      <div className="flex h-[min(38rem,calc(100dvh-3rem))] flex-col">
         <div className="border-b border-line bg-surface">
           <DialogHeader
             icon={<BellIcon />}
-            tone="amber"
+            tone="ember"
             title="Time to review"
             subtitle={
               <span className="flex items-center gap-1.5">
@@ -188,9 +188,12 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
             onClose={() => ref.current?.close()}
           />
           {cards.length > 1 && (
-            <div className="-mt-1 flex gap-1 px-5 pb-3.5" aria-hidden>
+            <div className="-mt-1 flex gap-1 px-6 pb-4" aria-hidden>
               {cards.map((c, n) => (
-                <span key={c.id} className={`h-1 flex-1 rounded-full ${n < i ? "bg-brand-500" : n === i ? "bg-brand-300 dark:bg-brand-700" : "bg-ink/10"}`} />
+                <span
+                  key={c.id}
+                  className={`h-[3px] flex-1 rounded-full transition-colors duration-300 ${n < i ? "bg-ink" : n === i ? "bg-ink/35" : "bg-ink/[0.08]"}`}
+                />
               ))}
             </div>
           )}
@@ -198,8 +201,12 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
 
         <div className="relative flex min-h-0 flex-1 flex-col p-4 pb-0">
           {note && (
-            <div className="pointer-events-none absolute inset-x-0 top-2.5 z-10 flex justify-center">
-              <span role="status" className="chip h-8 bg-ink px-3.5 text-[13px] text-canvas shadow-lg">
+            <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center">
+              <span
+                key={`${i}-${note}`}
+                role="status"
+                className="toast-in inline-flex h-9 items-center rounded-full bg-ink px-4 text-[13px] font-medium text-on-ink shadow-[var(--shadow-pop)]"
+              >
                 {note}
               </span>
             </div>
@@ -214,11 +221,11 @@ function ReviewDialog({ cards, onClose }: { cards: DueCard[]; onClose: (skipped:
           />
         </div>
 
-        <div className="shrink-0 p-4">
+        <div className="relative shrink-0 p-4">
           {flipped ? (
             <RatingBar interval={card.interval} onRate={rate} />
           ) : (
-            <button className="btn btn-primary min-h-13 w-full" onClick={() => setFlipped(true)}>
+            <button className="btn btn-primary min-h-13 w-full rounded-full" onClick={() => setFlipped(true)}>
               Show answer
             </button>
           )}

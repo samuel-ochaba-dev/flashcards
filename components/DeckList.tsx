@@ -10,7 +10,7 @@ import Pager from "./Pager";
 
 export type DeckRow = { id: string; title: string; description: string | null; count: number; due: number; learned: number };
 
-const ROW = 124; // px per deck tile, including the gap below it
+const ROW = 108; // px per deck tile, including the gap below it
 const MIN_COLUMN = 340; // two columns once there's room
 
 // Deck tiles: as many as fit the screen (one column on phones, two on wider screens), with pages for the rest.
@@ -24,9 +24,9 @@ export default function DeckList({ decks }: { decks: DeckRow[] }) {
   return (
     <>
       <div ref={ref} className="min-h-0 flex-1">
-        <ul className="grid gap-x-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-          {shown.map((d) => (
-            <li key={d.id} style={{ height: ROW }} className="pb-3">
+        <ul key={current} className="stagger grid gap-x-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {shown.map((d, i) => (
+            <li key={d.id} style={{ height: ROW, ["--i" as string]: i }} className="pb-3">
               <DeckTile deck={d} />
             </li>
           ))}
@@ -42,38 +42,43 @@ function DeckTile({ deck: d }: { deck: DeckRow }) {
   const pct = d.count ? Math.round((d.learned / d.count) * 100) : 0;
 
   return (
-    <div className="card card-hover relative flex h-full overflow-hidden">
+    <div className="card group relative flex h-full transition-[transform,background-color] duration-200 ease-out hover:bg-surface-2/40 has-[a:active]:scale-[0.99]">
       {/* Tap the deck to study it */}
-      <Link href={`/deck/${d.id}`} className="flex min-w-0 flex-1 gap-3.5 py-3.5 pr-1 pl-4 outline-none focus-visible:bg-brand-50/60 dark:focus-visible:bg-brand-950/40">
+      <Link href={`/deck/${d.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-[20px] py-3 pr-1 pl-4">
+        {/* The deck's initial on a soft wash of its colour */}
         <span
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-lg font-bold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.2)]"
-          style={{ background: `linear-gradient(140deg, ${accent}, color-mix(in srgb, ${accent} 70%, #000))` }}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl font-display text-[21px] font-medium"
+          style={{ color: accent, background: `color-mix(in oklab, ${accent} 11%, var(--surface))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${accent} 20%, transparent)` }}
           aria-hidden
         >
           {initialOf(d.title)}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate leading-snug font-semibold">{d.title}</span>
-          {d.description && <span className="truncate text-sm text-muted">{d.description}</span>}
-          <span className="mt-auto flex items-center gap-2 pt-2">
-            <span className="chip bg-surface-2 text-muted ring-1 ring-line">
-              {d.count} card{d.count === 1 ? "" : "s"}
-            </span>
+          <span className="truncate text-[15.5px] leading-snug font-medium tracking-[-0.01em]">{d.title}</span>
+          <span className="truncate text-[13px] leading-snug text-muted">{d.description || `${d.count} card${d.count === 1 ? "" : "s"}`}</span>
+          <span className="mt-2 flex items-center gap-3 text-[12px] text-muted tabular-nums">
+            {d.description && (
+              <span>
+                {d.count} card{d.count === 1 ? "" : "s"}
+              </span>
+            )}
             {d.due > 0 && (
-              <span className="chip bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{d.due} due</span>
+              <span className="flex items-center gap-1.5 font-medium text-ember">
+                <span className="h-1.5 w-1.5 rounded-full bg-ember" /> {d.due} due
+              </span>
             )}
             {d.count > 0 && (
-              <span className="flex min-w-0 flex-1 items-center gap-2" title={`${pct}% learned`}>
-                <span className="h-1.5 min-w-6 flex-1 overflow-hidden rounded-full bg-ink/8">
-                  <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: accent }} />
+              <span className="ml-auto flex items-center gap-2" title={`${pct}% learned`}>
+                <span className="h-[3px] w-12 overflow-hidden rounded-full bg-ink/[0.08]">
+                  <span className="block h-full origin-left rounded-full" style={{ transform: `scaleX(${pct / 100})`, background: accent }} />
                 </span>
-                <span className="text-xs font-semibold text-muted tabular-nums">{pct}%</span>
+                {pct}%
               </span>
             )}
           </span>
         </span>
       </Link>
-      <div className="flex shrink-0 flex-col items-center justify-start py-1.5 pr-1.5">
+      <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 py-1.5 pr-1.5">
         <DeckMenu id={d.id} title={d.title} />
         <AddCardButton deckId={d.id} deckTitle={d.title} />
       </div>

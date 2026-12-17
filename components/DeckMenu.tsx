@@ -30,7 +30,7 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  if (pending) return <span className="flex h-11 items-center px-2 text-sm text-muted">Deleting…</span>;
+  if (pending) return <span className="flex h-10 items-center px-2 text-[13px] text-muted">Deleting…</span>;
 
   return (
     <div className="relative">
@@ -49,7 +49,7 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div
             role="menu"
-            className={`menu absolute right-0 z-20 w-52 ${up ? "bottom-full mb-1" : "top-full mt-1"}`}
+            className={`menu absolute right-0 z-20 w-52 ${up ? "bottom-full mb-1 origin-bottom-right" : "top-full mt-1"}`}
           >
             <Link role="menuitem" href={`/deck/${id}/edit`} className="menu-item">
               <PencilIcon className="text-muted" /> Edit deck
@@ -69,10 +69,10 @@ export default function DeckMenu({ id, title }: { id: string; title: string }) {
             >
               <CodeIcon className="text-muted" /> {exporting ? "Exporting…" : "Export JSON"}
             </button>
-            <div className="mx-3 my-1.5 h-px bg-line" />
+            <div className="mx-1.5 my-1.5 h-px bg-line" />
             <button
               role="menuitem"
-              className="menu-item text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+              className="menu-item text-again hover:bg-again-soft"
               onClick={async () => {
                 setOpen(false);
                 const ok = await confirm({

@@ -2,23 +2,11 @@
 
 import { LATER, RATINGS, formatInterval, nextDelayMinutes, type Rating } from "@/lib/schedule";
 
-// Each rating has its own color, like status labels: red = didn't know it, brand = knew it, green = easy.
-const OPTIONS: { rating: Rating; label: string; style: string }[] = [
-  {
-    rating: "again",
-    label: "Again",
-    style: "bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100 dark:bg-rose-500/12 dark:text-rose-300 dark:ring-rose-500/25 dark:hover:bg-rose-500/20",
-  },
-  {
-    rating: "good",
-    label: "Good",
-    style: "bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/25 dark:hover:bg-brand-500/25",
-  },
-  {
-    rating: "easy",
-    label: "Easy",
-    style: "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100 dark:bg-emerald-500/12 dark:text-emerald-300 dark:ring-emerald-500/25 dark:hover:bg-emerald-500/20",
-  },
+// The three answers. "Good" is the usual one, so it's the filled button; the others carry a colour dot.
+const OPTIONS: { rating: Rating; label: string; dot?: string; primary?: boolean }[] = [
+  { rating: "again", label: "Again", dot: "bg-again" },
+  { rating: "good", label: "Good", primary: true },
+  { rating: "easy", label: "Easy", dot: "bg-easy" },
 ];
 
 const key = (rating: Rating) => RATINGS.indexOf(rating) + 1;
@@ -31,20 +19,42 @@ export default function RatingBar({ interval, onRate }: { interval: number; onRa
     onRate(rating);
   };
   return (
-    <div>
-      <div className="flex items-stretch gap-2">
+    <div className="page-in">
+      <div className="grid grid-cols-3 gap-2.5">
         {OPTIONS.map((o) => (
-          <button key={o.rating} className={`btn min-h-13 flex-1 flex-col gap-0 px-2 py-1 ring-1 ${o.style}`} title={`Key ${key(o.rating)}`} onClick={(e) => pick(e, o.rating)}>
-            <span className="font-bold">{o.label}</span>
-            <span className="text-xs font-medium opacity-70">{formatInterval(nextDelayMinutes(interval, o.rating))}</span>
+          <button
+            key={o.rating}
+            className={`btn relative min-h-[60px] flex-col items-stretch gap-0.5 rounded-2xl px-3 py-2 text-left ${o.primary ? "btn-primary" : "btn-secondary"}`}
+            title={`Key ${key(o.rating)}`}
+            onClick={(e) => pick(e, o.rating)}
+          >
+            <span className="flex items-center gap-2 text-[15px] leading-tight font-medium">
+              {o.dot && <span className={`h-2 w-2 shrink-0 rounded-full ${o.dot}`} aria-hidden />}
+              {o.label}
+              <kbd className={`keycap ml-auto hidden sm:inline-flex ${o.primary ? "border-white/25 text-on-ink/60 dark:border-black/20" : ""}`}>{key(o.rating)}</kbd>
+            </span>
+            <span className={`text-[12.5px] leading-tight tabular-nums ${o.primary ? "text-on-ink/65" : "text-muted"}`}>
+              {formatInterval(nextDelayMinutes(interval, o.rating))}
+            </span>
           </button>
         ))}
       </div>
-      <div role="group" aria-label="Again, but later" className="mt-2 flex items-center gap-1.5">
+
+      <div
+        role="group"
+        aria-label="Again, but later"
+        className="mt-2.5 flex h-10 items-stretch overflow-hidden rounded-full bg-surface shadow-[0_0_0_1px_var(--line-strong),var(--shadow-xs)]"
+      >
+        <span className="flex shrink-0 items-center gap-2 border-r border-line pr-3 pl-3.5 text-[12.5px] text-muted sm:pr-3.5 sm:pl-4" aria-hidden>
+          <span className="h-1.5 w-1.5 rounded-full bg-again/60" />
+          <span className="sm:hidden">Later</span>
+          <span className="hidden sm:inline">Again in</span>
+        </span>
         {(Object.keys(LATER) as (keyof typeof LATER)[]).map((rating) => (
           <button
             key={rating}
-            className="btn min-h-10 flex-1 bg-rose-50/60 px-1 text-sm text-rose-700 tabular-nums ring-1 ring-rose-200/70 hover:bg-rose-100 dark:bg-rose-500/8 dark:text-rose-300 dark:ring-rose-500/20 dark:hover:bg-rose-500/15"
+            className="flex-1 cursor-pointer border-r border-line text-[13px] font-medium text-ink-soft tabular-nums transition-colors duration-150 last:border-r-0 hover:bg-again-soft hover:text-again active:bg-again-soft"
+            style={{ touchAction: "manipulation" }}
             title={`Key ${key(rating)}`}
             aria-label={`Again in ${spelled(LATER[rating])}`}
             onClick={(e) => pick(e, rating)}

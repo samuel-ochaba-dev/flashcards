@@ -55,22 +55,22 @@ function ConfirmDialog({ ask, onDone }: { ask: Ask; onDone: (ok: boolean) => voi
       onClick={(e) => e.target === ref.current && close(false)}
       className={dialogClass()}
     >
-      <div className="flex gap-4 px-5 pt-5 pb-5">
-        <IconTile tone={ask.danger ? "rose" : "brand"}>{ask.danger ? <TrashIcon /> : <AlertIcon />}</IconTile>
-        <div className="min-w-0 pt-0.5">
-          <h2 className="text-[17px] leading-tight font-bold">{ask.title}</h2>
-          {ask.message && <p className="mt-1.5 text-sm text-muted">{ask.message}</p>}
+      <div className="flex gap-4 px-6 pt-6 pb-6">
+        <IconTile tone={ask.danger ? "again" : "slate"}>{ask.danger ? <TrashIcon /> : <AlertIcon />}</IconTile>
+        <div className="min-w-0 pt-1">
+          <h2 className="font-display text-[21px] leading-tight font-medium tracking-[-0.015em]">{ask.title}</h2>
+          {ask.message && <p className="mt-1.5 text-sm leading-relaxed text-muted">{ask.message}</p>}
         </div>
       </div>
       <DialogFooter className="justify-end">
         {cancelLabel && (
-          <button className="btn btn-secondary min-h-11 px-4" onClick={() => close(false)}>
+          <button className="btn btn-ghost min-h-11 px-4" onClick={() => close(false)}>
             {cancelLabel}
           </button>
         )}
         <button
           autoFocus
-          className={`btn min-h-11 px-4 ${ask.danger ? "bg-rose-600 text-white shadow-[0_4px_12px_-4px_rgb(225_29_72/0.55)] hover:bg-rose-700" : "btn-primary"}`}
+          className={`btn min-h-11 px-5 ${ask.danger ? "bg-again text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.15)] hover:opacity-90 dark:text-[#1a0f0e]" : "btn-primary"}`}
           onClick={() => close(true)}
         >
           {ask.confirmLabel ?? "OK"}

@@ -13,7 +13,7 @@ export default function NewDeck() {
   const [tab, setTab] = useState<"manual" | "json">("manual");
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-4">
+    <div className="page-in mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-5">
       <PageHeader back="/" eyebrow="Create" title="New deck" />
       <div className="shrink-0">
         <Segmented
@@ -49,7 +49,7 @@ function ImportJson() {
     });
   };
 
-  const barButton = "h-7 cursor-pointer rounded-md px-2 text-xs font-semibold text-white/60 transition hover:bg-white/10 hover:text-white";
+  const barButton = "h-7 cursor-pointer rounded-full px-2.5 text-[12px] font-medium text-white/55 transition-colors hover:bg-white/10 hover:text-white";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -78,12 +78,12 @@ function ImportJson() {
         />
       </CodeBox>
       <Errors errors={errors} />
-      <div className="card flex shrink-0 items-center gap-2 p-2 pl-3.5">
-        <p className="min-w-0 flex-1 text-xs text-muted">
-          Needs a <code className="font-semibold text-ink">title</code> and <code className="font-semibold text-ink">questions</code>
+      <div className="card flex shrink-0 items-center gap-2 rounded-full p-1.5 pl-5">
+        <p className="min-w-0 flex-1 truncate text-[12.5px] text-muted">
+          Needs a <code className="font-mono text-[12px] text-ink">title</code> and <code className="font-mono text-[12px] text-ink">questions</code>
           <span className="hidden sm:inline">, each with a prompt and an answer</span>.
         </p>
-        <button className="btn btn-primary min-h-11 shrink-0 px-5" onClick={submit} disabled={pending}>
+        <button className="btn btn-primary min-h-10 shrink-0 rounded-full px-5 text-[14px]" onClick={submit} disabled={pending}>
           {pending ? "Importing…" : "Import deck"}
         </button>
       </div>

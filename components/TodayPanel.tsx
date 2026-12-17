@@ -1,79 +1,108 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { REVIEW_EVENT, formatUntil } from "@/lib/schedule";
+import { ArrowRightIcon, PlusIcon } from "./icons";
 
 type Props = { name: string; due: number; learned: number; total: number; nextDueAt: string | null };
 
-// Dashboard hero: where you stand today, and one button to review what's due.
+// Top of home: a greeting, then where you stand today with one clear action.
 export default function TodayPanel({ name, due, learned, total, nextDueAt }: Props) {
   // Time-based text is filled in on the device (the server doesn't know your time zone).
   const [greeting, setGreeting] = useState("Welcome back");
+  const [date, setDate] = useState("Today");
   const [next, setNext] = useState<string | null>(null);
   useEffect(() => {
-    const h = new Date().getHours();
+    const now = new Date();
+    const h = now.getHours();
     setGreeting(h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+    setDate(now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }));
     setNext(nextDueAt ? formatUntil(nextDueAt) : null);
   }, [nextDueAt]);
 
   const pct = total ? Math.round((learned / total) * 100) : 0;
-  const headline =
-    due > 0
-      ? `${due} card${due === 1 ? "" : "s"} ready to review`
-      : total === 0
-        ? "Let's build your first deck"
-        : nextDueAt
-          ? "You're all caught up"
-          : "Ready when you are";
-  const sub =
-    due > 0
-      ? "Reviewing now locks them in for longer."
-      : total === 0
-        ? "Create a deck, add cards, and reminders take it from there."
-        : next
-          ? `Next review ${next}.`
-          : "Rate cards while studying and they'll come back right on time.";
+  const review = () => window.dispatchEvent(new Event(REVIEW_EVENT));
 
   return (
-    <section className="relative shrink-0 overflow-hidden rounded-2xl bg-linear-to-br from-brand-600 via-brand-600 to-fuchsia-600 p-5 text-white shadow-[0_12px_32px_-12px_rgb(82_70_229/0.55)] sm:p-6">
-      {/* soft light blobs for depth */}
-      <div aria-hidden className="pointer-events-none absolute -top-20 -right-12 h-56 w-56 rounded-full bg-white/15 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/4 h-48 w-48 rounded-full bg-fuchsia-300/25 blur-3xl" />
+    <section className="shrink-0">
+      <p className="eyebrow">{date}</p>
+      <h1 className="mt-1 truncate font-display text-[30px] leading-[1.1] font-normal tracking-[-0.022em] sm:text-[40px]">
+        {greeting}, <span className="italic">{name}</span>.
+      </h1>
 
-      <div className="relative flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-white/75">
-            {greeting}, {name}
-          </p>
-          <h1 className="mt-0.5 text-xl leading-tight font-bold sm:text-2xl">{headline}</h1>
-          <p className="mt-1 hidden text-sm text-white/75 sm:block">{sub}</p>
+      <div className="card-raised mt-4 grid overflow-hidden sm:mt-5 sm:grid-cols-[1.25fr_1fr]">
+        {/* The one thing to do now */}
+        <div className="flex items-end justify-between gap-4 p-5 sm:flex-col sm:items-start sm:justify-between sm:p-7">
+          {due > 0 ? (
+            <>
+              <div>
+                <p className="flex items-center gap-2 text-[13px] text-muted">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-ember opacity-40 motion-reduce:hidden" />
+                    <span className="relative h-2 w-2 rounded-full bg-ember" />
+                  </span>
+                  Ready to review
+                </p>
+                <p className="mt-3 font-display text-[56px] leading-[0.9] font-normal tracking-[-0.04em] tabular-nums sm:mt-4 sm:text-[76px]">
+                  {due}
+                  <span className="ml-2 align-baseline font-sans text-[15px] font-normal tracking-normal text-muted">
+                    card{due === 1 ? "" : "s"}
+                  </span>
+                </p>
+              </div>
+              <button className="btn btn-primary min-h-12 shrink-0 rounded-full pr-4 pl-5 sm:mt-6" onClick={review}>
+                Review now <ArrowRightIcon className="text-[15px]" />
+              </button>
+            </>
+          ) : total === 0 ? (
+            <>
+              <div>
+                <p className="font-display text-[28px] leading-tight tracking-[-0.02em] sm:text-[34px]">Start a deck.</p>
+                <p className="mt-1 max-w-xs text-[13.5px] text-muted">Write a few cards. Reviews arrive right before you&apos;d forget them.</p>
+              </div>
+              <Link href="/new" className="btn btn-primary min-h-12 shrink-0 rounded-full px-5 sm:mt-6">
+                <PlusIcon /> New deck
+              </Link>
+            </>
+          ) : (
+            <div>
+              <p className="font-display text-[28px] leading-tight tracking-[-0.02em] sm:text-[34px]">All caught up.</p>
+              <p className="mt-1 text-[13.5px] text-muted">
+                {next ? (
+                  <>
+                    Next review <span className="font-medium text-ink">{next}</span>. We&apos;ll remind you.
+                  </>
+                ) : (
+                  "Study a deck and cards come back right on time."
+                )}
+              </p>
+            </div>
+          )}
         </div>
-        {due > 0 && (
-          <button
-            className="btn min-h-11 shrink-0 bg-white px-4 text-brand-700 shadow-[0_6px_16px_-6px_rgb(0_0_0/0.35)] hover:bg-brand-50"
-            onClick={() => window.dispatchEvent(new Event(REVIEW_EVENT))}
-          >
-            Review now
-          </button>
-        )}
-      </div>
 
-      <dl className="relative mt-4 grid grid-cols-3 gap-2 sm:gap-3 [@media(max-height:640px)]:hidden">
-        <Stat label="Due now" value={String(due)} highlight={due > 0} />
-        <Stat label="Learned" value={`${pct}%`} />
-        <Stat label="Cards" value={String(total)} />
-      </dl>
+        {/* Where you stand */}
+        <dl className="grid grid-cols-3 border-t border-line sm:grid-cols-1 sm:grid-rows-3 sm:border-t-0 sm:border-l [@media(max-height:620px)]:hidden">
+          <Stat label="Learned" value={`${pct}%`}>
+            <span className="mt-2 block h-[3px] w-full max-w-28 sm:ml-auto sm:w-20 overflow-hidden rounded-full bg-ink/[0.08]">
+              <span className="block h-full origin-left rounded-full bg-ink transition-transform duration-700 ease-out" style={{ transform: `scaleX(${pct / 100})` }} />
+            </span>
+          </Stat>
+          <Stat label="Cards" value={String(total)} />
+          <Stat label="Next review" value={due > 0 ? "Now" : next ? next.replace(/^in /, "") : "—"} />
+        </dl>
+      </div>
     </section>
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function Stat({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-xl bg-white/12 px-3 py-2 ring-1 ring-white/15 backdrop-blur-sm">
-      <dt className="text-xs font-medium text-white/70">{label}</dt>
-      <dd className="flex items-center gap-1.5 text-lg leading-tight font-bold tabular-nums">
-        {value}
-        {highlight && <span className="h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_0_3px_rgb(252_211_77/0.3)]" />}
+    <div className="border-line px-4 py-3.5 not-first:border-l sm:flex sm:items-center sm:justify-between sm:px-7 sm:py-0 sm:not-first:border-t sm:not-first:border-l-0">
+      <dt className="text-[12px] text-muted">{label}</dt>
+      <dd className="sm:text-right">
+        <span className="font-display text-[22px] leading-tight tracking-[-0.02em] tabular-nums">{value}</span>
+        {children}
       </dd>
     </div>
   );

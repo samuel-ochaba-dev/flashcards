@@ -25,7 +25,8 @@ export default function FitText({
     if (!box || !p) return;
     const fit = () => {
       let lo = min;
-      let hi = max;
+      // Never bigger than about a ninth of the width: big on a desk, calm on a phone.
+      let hi = Math.max(min, Math.min(max, Math.floor(box.clientWidth / 9)));
       let best = min;
       while (lo <= hi) {
         const mid = Math.floor((lo + hi) / 2);
@@ -46,8 +47,8 @@ export default function FitText({
   }, [text, min, max]);
 
   return (
-    <div ref={boxRef} className={`flex min-h-0 w-full flex-1 overflow-hidden pt-2 ${align === "center" ? "items-center justify-center" : "items-start justify-start"}`}>
-      <p ref={textRef} className={`leading-snug whitespace-pre-line [overflow-wrap:anywhere] ${className}`}>
+    <div ref={boxRef} className={`flex min-h-0 w-full flex-1 overflow-hidden py-3 ${align === "center" ? "items-center justify-center" : "items-start justify-start"}`}>
+      <p ref={textRef} className={`leading-[1.22] text-balance whitespace-pre-line [overflow-wrap:anywhere] ${className}`}>
         {text}
       </p>
     </div>

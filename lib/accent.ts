@@ -1,14 +1,14 @@
-// Every deck gets its own color (picked from its id, so it never changes), like labels on a board.
-// All are dark enough for white text on top.
+// Every deck gets its own colour (picked from its id, so it never changes), like the cloth spine of a book.
+// Muted, ink-like tones: they read on paper and in dark mode, and never shout.
 const ACCENTS = [
-  "#6761f4", // violet (brand)
-  "#059669", // emerald
-  "#d97706", // amber
-  "#e11d48", // rose
-  "#0284c7", // sky
-  "#c026d3", // fuchsia
-  "#0d9488", // teal
-  "#ea580c", // orange
+  "#5b6b9a", // slate blue
+  "#4f7a5f", // sage
+  "#b0703a", // ochre
+  "#a5524e", // clay
+  "#7a5c8f", // plum
+  "#3f7f86", // teal
+  "#8a7a4a", // olive gold
+  "#6b6b73", // graphite
 ];
 
 export function accentFor(id: string): string {

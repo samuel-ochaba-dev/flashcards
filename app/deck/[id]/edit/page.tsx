@@ -13,8 +13,8 @@ export default async function EditDeckPage({ params }: { params: Promise<{ id: s
   if (!data) notFound();
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-4">
-      <PageHeader back={`/deck/${id}`} eyebrow="Deck settings" title="Edit deck" />
+    <div className="page-in mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-5">
+      <PageHeader back={`/deck/${id}`} eyebrow={data.deck.title} title="Edit deck" />
       <DeckEditor
         deckId={id}
         initial={{ title: data.deck.title, description: data.deck.description, questions: data.cards }}
